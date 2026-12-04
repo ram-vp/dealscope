@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03",
+  "generated_at": "2026-12-04",
   "universe_size": 2381,
   "winsorize_percentiles": [
     1,
@@ -201,7 +201,7 @@
         "sample_size": 349
       },
       "marketCap": {
-        "p25": 157,
+        "p25": 153,
         "p50": 838,
         "p75": 3994,
         "sample_size": 352
