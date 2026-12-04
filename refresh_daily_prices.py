@@ -231,7 +231,7 @@ def last_trading_session(history_factory=None, sleep=time.sleep,
         except Exception as exc:  # noqa: BLE001 - extra signal only
             print(f"  (Nifty quote time unavailable: {exc!r})")
 
-    completed = [d for d in candidates if d.weekday() < 5 and _session_completed(d, now_ist)]
+    completed = [d for d in candidates if _session_completed(d, now_ist)]
     if completed:
         return max(completed).isoformat()
     raise RuntimeError(f"cannot determine the last NSE trading session: {last_error}")
