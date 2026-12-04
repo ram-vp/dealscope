@@ -140,12 +140,50 @@ def fetch_price_snapshot(symbol, ticker_factory=None, sleep=time.sleep):
     return None, None
 
 
-def last_trading_session(history_factory=None, sleep=time.sleep):
-    """ISO date of the most recent NSE session, from the Nifty's own history.
+IST = "Asia/Kolkata"
+NSE_CLOSE_HOUR, NSE_CLOSE_MINUTE = 15, 30
+
+
+def _ist_now(now=None):
+    ts = pd.Timestamp.now(tz=IST) if now is None else pd.Timestamp(now)
+    if ts.tzinfo is None:
+        ts = ts.tz_localize(IST)
+    return ts.tz_convert(IST)
+
+
+def _session_completed(day, now_ist):
+    """A session counts once it has closed: any earlier day, or today after 15:30 IST."""
+    today = now_ist.date()
+    if day < today:
+        return True
+    if day > today:
+        return False
+    return (now_ist.hour, now_ist.minute) >= (NSE_CLOSE_HOUR, NSE_CLOSE_MINUTE)
+
+
+def _days_in(index):
+    idx = pd.DatetimeIndex(index)
+    if idx.tz is not None:
+        idx = idx.tz_convert(IST)
+    return {d.date() for d in idx}
+
+
+def last_trading_session(history_factory=None, sleep=time.sleep,
+                         intraday_factory=None, quote_time_factory=None, now=None):
+    """ISO date of the most recent COMPLETED NSE session, from the Nifty itself.
 
     Stamping date.today() published "Prices as of" dates on which the market
     was shut (20 Oct and 10 Nov 2026). Raises if it can't be established: an
     invented date is worse than a red run the watchdog retries.
+
+    Yahoo sometimes leaves the Close of the latest daily bar empty for a day
+    or more (seen for 3 Dec 2026), so the daily closes alone can lag a real
+    session and the release guard then blocks the publish as a "regression".
+    Two more signals from the same feed fill that gap:
+      * hourly Nifty bars -- a day with traded hourly bars was a session
+        (holidays have none);
+      * Yahoo's regularMarketTime -- the time of the latest quote.
+    A candidate only counts if that session has already closed.
     """
     if history_factory is None:
         import yfinance as yf
@@ -153,17 +191,49 @@ def last_trading_session(history_factory=None, sleep=time.sleep):
         def history_factory():
             return yf.Ticker("^NSEI").history(period="15d")
 
+        if intraday_factory is None:
+            def intraday_factory():
+                return yf.Ticker("^NSEI").history(period="10d", interval="60m")
+
+        if quote_time_factory is None:
+            def quote_time_factory():
+                return yf.Ticker("^NSEI").get_history_metadata().get("regularMarketTime")
+
+    now_ist = _ist_now(now)
+    candidates = set()
     last_error = "no sessions returned"
     for attempt in range(3):
         try:
             history = history_factory()
             closes = history["Close"].dropna()
-            if len(closes):
-                return closes.index[-1].date().isoformat()
+            candidates |= _days_in(closes.index)
+            if candidates:
+                break
         except Exception as exc:  # noqa: BLE001 - retried, then raised below
             last_error = repr(exc)
         if attempt < 2:
             sleep(5 * (attempt + 1))
+
+    if intraday_factory is not None:
+        try:
+            intraday = intraday_factory()
+            if "Close" in intraday:
+                intraday = intraday[intraday["Close"].notna()]
+            candidates |= _days_in(intraday.index)
+        except Exception as exc:  # noqa: BLE001 - extra signal only
+            print(f"  (hourly Nifty bars unavailable: {exc!r})")
+
+    if quote_time_factory is not None:
+        try:
+            quote_time = quote_time_factory()
+            if quote_time is not None:
+                candidates |= {_ist_now(quote_time).date()}
+        except Exception as exc:  # noqa: BLE001 - extra signal only
+            print(f"  (Nifty quote time unavailable: {exc!r})")
+
+    completed = [d for d in candidates if d.weekday() < 5 and _session_completed(d, now_ist)]
+    if completed:
+        return max(completed).isoformat()
     raise RuntimeError(f"cannot determine the last NSE trading session: {last_error}")
 
 

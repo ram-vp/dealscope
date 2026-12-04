@@ -150,3 +150,26 @@ finally:
 print(f"\n{checks - failures}/{checks} checks passed")
 if failures:
     sys.exit(1)
+
+
+print("=== Yahoo's empty latest daily bar does not hide a real session ===")
+daily_missing_close = pd.DataFrame(
+    {"Close": [25670.0, float("nan")]},
+    index=pd.to_datetime(["2026-12-02", "2026-12-03"]).tz_localize("Asia/Kolkata"))
+hourly = pd.DataFrame(
+    {"Close": [25670.0, 25602.3, 25613.6]},
+    index=pd.to_datetime(["2026-12-02 15:15", "2026-12-03 09:15", "2026-12-03 15:15"]).tz_localize("Asia/Kolkata"))
+after_close = pd.Timestamp("2026-12-04 07:30", tz="Asia/Kolkata")
+check("hourly bars reveal the session the daily bar lost",
+      last_trading_session(lambda: daily_missing_close, no_sleep,
+                           intraday_factory=lambda: hourly, now=after_close) == "2026-12-03")
+check("quote time reveals the session the daily bar lost",
+      last_trading_session(lambda: daily_missing_close, no_sleep,
+                           quote_time_factory=lambda: pd.Timestamp("2026-12-03 15:31", tz="Asia/Kolkata"),
+                           now=after_close) == "2026-12-03")
+during_session = pd.Timestamp("2026-12-03 12:00", tz="Asia/Kolkata")
+check("a session still in progress is not stamped",
+      last_trading_session(lambda: daily_missing_close, no_sleep,
+                           intraday_factory=lambda: hourly, now=during_session) == "2026-12-02")
+check("daily-only callers keep the old behaviour",
+      last_trading_session(lambda: daily_missing_close, no_sleep, now=after_close) == "2026-12-02")
