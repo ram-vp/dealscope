@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-10",
   "universe_size": 2381,
   "winsorize_percentiles": [
     1,
@@ -15,9 +15,9 @@
         "large",
         "mega"
       ],
-      "p25": 350,
-      "p50": 1798,
-      "p75": 9166,
+      "p25": 357,
+      "p50": 1781,
+      "p75": 9062,
       "sample_size": 2373
     },
     "trailing_pe": {
@@ -29,8 +29,8 @@
         "growth",
         "premium"
       ],
-      "p25": 12.7,
-      "p50": 23.2,
+      "p25": 12.8,
+      "p50": 23.1,
       "p75": 41.9,
       "sample_size": 2033
     },
