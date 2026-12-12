@@ -61,6 +61,14 @@ jobs:
         with:
           python-version: '3.10'
 
+      # Smoke tests (limit set) never ping healthchecks.io: they publish nothing.
+      - name: Healthcheck start
+        if: ${{ github.event.inputs.limit == '' }}
+        env:
+          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_QUARTERLY_URL }}
+          HEALTHCHECK_KIND: quarterly
+        run: python .github/scripts/healthcheck_ping.py start
+
       - name: Install dependencies
         run: pip install pandas==2.2.2 pyarrow yfinance==1.5.1
 
@@ -237,7 +245,7 @@ jobs:
           exit 1
 
       - name: Healthcheck success
-        if: success()
+        if: ${{ success() && github.event.inputs.limit == '' }}
         env:
           HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_QUARTERLY_URL }}
           HEALTHCHECK_KIND: quarterly
@@ -245,7 +253,7 @@ jobs:
         run: python .github/scripts/healthcheck_ping.py success
 
       - name: Healthcheck failure
-        if: failure()
+        if: ${{ failure() && github.event.inputs.limit == '' }}
         env:
           HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_QUARTERLY_URL }}
           HEALTHCHECK_KIND: quarterly

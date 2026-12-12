@@ -249,5 +249,12 @@ order = list(steps)
 check("start ping comes before the refresh", order.index("Healthcheck start") < order.index("Run daily price refresh"))
 check("concurrency group kept (two firings never overlap)", "group: daily-price-refresh" in wf)
 
+print("=== quarterly workflow: smoke tests stay silent ===")
+qwf = (REPO_ROOT / ".github/workflows/quarterly_refresh.yml").read_text()
+qsteps = {b.splitlines()[0].strip(): b for b in qwf.split("\n      - name: ")[1:]}
+for n in ("Healthcheck start", "Healthcheck success", "Healthcheck failure"):
+    check(f"quarterly '{n}' never fires for a limit smoke test", "github.event.inputs.limit == ''" in qsteps.get(n, ""))
+check("quarterly runs monthly on the 16th (no Jan 1 slot any more)", "cron: '23 3 16 * *'" in qwf)
+
 print(f"\n{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
