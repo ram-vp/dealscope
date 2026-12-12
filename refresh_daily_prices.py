@@ -25,6 +25,7 @@ refresh, which always requires human review) -- see
 import math
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -102,10 +103,33 @@ def circuit_breaker_tripped(failed, attempted, updated=None):
     return (failed / attempted) > FAILURE_RATE_LIMIT
 
 
-def fetch_price_snapshot(symbol, ticker_factory=None, sleep=time.sleep):
+def _close_on(history, day):
+    """Close of the daily bar dated `day` (IST calendar date), or None."""
+    if history is None or getattr(history, "empty", True) or "Close" not in history:
+        return None
+    closes = history["Close"].dropna()
+    idx = pd.DatetimeIndex(closes.index)
+    if idx.tz is not None:
+        idx = idx.tz_convert(IST)
+    for ts, value in zip(idx, closes.to_numpy()):
+        if ts.date() == day:
+            return float(value)
+    return None
+
+
+def fetch_price_snapshot(symbol, ticker_factory=None, sleep=time.sleep, session_close_on=None):
     """Return (market_cap, price) for one symbol via yfinance, or
     (None, None) on any failure -- a single bad ticker must never abort the
     whole run.
+
+    session_close_on: a date. Set it when the job runs while NSE is trading
+    (GitHub has started the scheduled run up to 17 hours late, e.g. run
+    48714820471 at 10:09 IST on 11 Dec 2026). Yahoo's live quote is then the
+    moving intraday price, which was published as "Prices as of" the day
+    before. With it set, the cap is re-based to that session's daily close
+    (market cap / live price x close); if the close for that day is missing,
+    the exchange counts as having no cap, so the row keeps its last good
+    value instead of getting a mislabelled number.
 
     Tries the NSE listing first; when Yahoo has no market cap for it, falls
     back to the BSE listing of the same company (44 of the 52 companies stuck
@@ -124,9 +148,18 @@ def fetch_price_snapshot(symbol, ticker_factory=None, sleep=time.sleep):
     for suffix in (".NS", ".BO"):
         for attempt in range(MAX_RETRIES):
             try:
-                fast_info = ticker_factory(f"{symbol}{suffix}").fast_info
+                ticker = ticker_factory(f"{symbol}{suffix}")
+                fast_info = ticker.fast_info
                 market_cap = getattr(fast_info, "market_cap", None)
                 price = getattr(fast_info, "last_price", None)
+                if session_close_on is not None and (market_cap is not None or price is not None):
+                    close = _close_on(ticker.history(period="5d", auto_adjust=False), session_close_on)
+                    if close is None or not is_positive_number(price):
+                        market_cap, price = None, None
+                    else:
+                        if market_cap is not None:
+                            market_cap = float(market_cap) * close / float(price)
+                        price = close
                 if market_cap is not None:
                     return market_cap, (nse_price if nse_price is not None else price)
                 if price is not None and nse_price is None:
@@ -159,6 +192,28 @@ def _session_completed(day, now_ist):
     if day > today:
         return False
     return (now_ist.hour, now_ist.minute) >= (NSE_CLOSE_HOUR, NSE_CLOSE_MINUTE)
+
+
+# NSE pre-open starts 09:00 IST; the close is 15:30 IST.
+NSE_PREOPEN_HOUR, NSE_PREOPEN_MINUTE = 9, 0
+
+
+def mid_session_close_date(session_iso, now_ist):
+    """The date whose close to use while NSE may be trading, else None.
+
+    Between 09:00 and 15:30 IST on a weekday, Yahoo's live quote is today's
+    moving price, while session_iso (the last COMPLETED session) is an
+    earlier day. Returning that day makes every cap that day's close. On a
+    weekday holiday the live quote already is that close, so re-basing is a
+    no-op rather than an error.
+    """
+    if session_iso is None or now_ist.weekday() >= 5:
+        return None
+    hm = (now_ist.hour, now_ist.minute)
+    if not ((NSE_PREOPEN_HOUR, NSE_PREOPEN_MINUTE) <= hm < (NSE_CLOSE_HOUR, NSE_CLOSE_MINUTE)):
+        return None
+    day = date.fromisoformat(str(session_iso)[:10])
+    return day if day < now_ist.date() else None
 
 
 def _days_in(index):
@@ -258,11 +313,15 @@ def main():
 
     updated, failed, skipped = 0, 0, 0
     session_iso = last_trading_session()
+    session_close_on = mid_session_close_date(session_iso, _ist_now())
+    if session_close_on is not None:
+        print(f"NSE is trading now ({_ist_now():%H:%M} IST): pricing every company at its "
+              f"{session_iso} close, not the live quote.")
     if "market_cap_as_of" not in df.columns:
         df["market_cap_as_of"] = pd.NA
 
     for i, symbol in enumerate(symbols, 1):
-        market_cap, price = fetch_price_snapshot(symbol)
+        market_cap, price = fetch_price_snapshot(symbol, session_close_on=session_close_on)
         row_mask = df["symbol"] == symbol
         previous = df.loc[row_mask, "market_cap"].iloc[0]
 
