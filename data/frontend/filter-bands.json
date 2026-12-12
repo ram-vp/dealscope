@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-12",
-  "universe_size": 2381,
+  "universe_size": 2379,
   "winsorize_percentiles": [
     1,
     99
@@ -16,9 +16,9 @@
         "mega"
       ],
       "p25": 354,
-      "p50": 1788,
-      "p75": 8844,
-      "sample_size": 2373
+      "p50": 1791,
+      "p75": 8834,
+      "sample_size": 2375
     },
     "trailing_pe": {
       "frontend_key": "peRatio",
@@ -29,10 +29,10 @@
         "growth",
         "premium"
       ],
-      "p25": 12.7,
+      "p25": 12.6,
       "p50": 22.9,
-      "p75": 41.3,
-      "sample_size": 2033
+      "p75": 41.4,
+      "sample_size": 2034
     },
     "revenue_growth_pct": {
       "frontend_key": "revenueGrowth",
