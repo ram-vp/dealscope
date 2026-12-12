@@ -7,7 +7,7 @@ good data.
 
 | Job | What it refreshes | Cadence | Goes live? |
 |---|---|---|---|
-| Daily price refresh | Market cap, P/B, P/E | 11:37 UTC weekdays (17:07 IST) | Yes, automatically |
+| Daily price refresh | Market cap, P/B, P/E | 11:37 UTC weekdays (17:07 IST), plus back-up slots (see "Schedule delays") | Yes, automatically |
 | Quarterly fundamentals | Revenue, EBITDA, margins, ROCE, debt, insider holding | 03:23 UTC on the 16th of every month (after each results deadline) | Yes, automatically, if the publish gate passes |
 | News refresh | News, NSE filings, BSE notices (`news.json`) | 04:41 UTC Sundays | Yes, through the same validated promote branch |
 | Pipeline watchdog | Nothing: it repairs the two jobs above | Every 6 hours | Re-runs / dispatches them, opens one health issue |
@@ -94,6 +94,35 @@ A limited (`limit`) run never publishes.
 
 Daily and promote both regenerate this file. Do not edit it by hand.
 
+## Schedule delays
+
+GitHub's `schedule` trigger is best-effort. From mid-October to December 2026
+the 11:37 UTC daily slot started 3 hours late at first and 17 hours late by
+December (e.g. run 48714820471, due 10 Dec 11:37 UTC, started 11 Dec 04:39 UTC);
+the watchdog's 6-hourly slot ran about twice a day instead of four times, and
+the frontend's hourly sweep two or three times a day instead of 24. The job
+itself takes ~35 minutes; all of the lateness was GitHub starting it late.
+That lateness is what made healthchecks.io report `DOWN` at its 23:00 UTC
+deadline and `UP` when the late run finished.
+
+What the daily job does about it:
+
+- Six off-the-hour cron slots between 17:07 IST and 06:27 IST the next
+  morning. The first one to start does the refresh.
+- `.github/scripts/daily_freshness_guard.py` runs first and makes every later
+  slot (and any watchdog dispatch) a ~1 minute no-op once the live site
+  already has the latest completed session's prices. Dispatch with
+  `force: true` to bypass it.
+- The watchdog dispatches the daily job when a weekday's prices are still
+  missing at 13:00 UTC. A dispatch does not wait in GitHub's schedule queue.
+- A run that still lands while NSE is trading (09:00-15:30 IST) prices every
+  company at the last completed session's close, not the moving live quote
+  (before this, run 48714820471 published Friday 11 Dec intraday caps as
+  "Prices as of 10 Dec").
+
+The only fully reliable trigger is an external one (cron-job.org or similar
+calling `workflow_dispatch`); it needs a token, so it is a manual step.
+
 ## Monitoring
 
 Set these repo secrets (free [healthchecks.io](https://healthchecks.io) ping URLs):
@@ -101,11 +130,14 @@ Set these repo secrets (free [healthchecks.io](https://healthchecks.io) ping URL
 - `HEALTHCHECKS_DAILY_URL`
 - `HEALTHCHECKS_QUARTERLY_URL`
 
-Success pings the URL. Failure pings `URL/fail`. A failed run also opens a
+A run pings `URL/start` when it begins, the URL on success and `URL/fail`
+on failure. `limit` smoke tests never ping (they publish nothing, so they must
+not mark the check up). A failed run also opens a
 GitHub issue so it cannot hide behind `|| true`. Auto-merge no longer
 swallows errors either.
 
-Those two secrets are **not set today**. Until they are, success/failure
+As of 13 Dec 2026 only `HEALTHCHECKS_DAILY_URL` is set (since 16 Oct 2026);
+`HEALTHCHECKS_QUARTERLY_URL` is not. Without it, quarterly success/failure
 still shows in the Actions job summary and as a GitHub issue on failure.
 The ping step does not fake a green healthchecks.io check.
 
