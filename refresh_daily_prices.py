@@ -199,18 +199,19 @@ NSE_PREOPEN_HOUR, NSE_PREOPEN_MINUTE = 9, 0
 
 
 def mid_session_close_date(session_iso, now_ist):
-    """The date whose close to use while NSE may be trading, else None.
+    """The date whose close to use for a quote fetched at now_ist, else None.
 
-    Between 09:00 and 15:30 IST on a weekday, Yahoo's live quote is today's
-    moving price, while session_iso (the last COMPLETED session) is an
-    earlier day. Returning that day makes every cap that day's close. On a
-    weekday holiday the live quote already is that close, so re-basing is a
-    no-op rather than an error.
+    From NSE pre-open (09:00 IST) on a weekday, Yahoo's live quote is TODAY's
+    price -- moving until 15:30, then today's close -- while session_iso (the
+    last COMPLETED session when the run started) is an earlier day. Returning
+    that day makes the cap that day's close. Checked per quote, because a
+    35-minute run can start before 09:00 and end after it, or start before
+    15:30 and end after it. Before 09:00 the live quote already is the last
+    close; on a weekday holiday re-basing is a no-op.
     """
     if session_iso is None or now_ist.weekday() >= 5:
         return None
-    hm = (now_ist.hour, now_ist.minute)
-    if not ((NSE_PREOPEN_HOUR, NSE_PREOPEN_MINUTE) <= hm < (NSE_CLOSE_HOUR, NSE_CLOSE_MINUTE)):
+    if (now_ist.hour, now_ist.minute) < (NSE_PREOPEN_HOUR, NSE_PREOPEN_MINUTE):
         return None
     day = date.fromisoformat(str(session_iso)[:10])
     return day if day < now_ist.date() else None
@@ -313,15 +314,15 @@ def main():
 
     updated, failed, skipped = 0, 0, 0
     session_iso = last_trading_session()
-    session_close_on = mid_session_close_date(session_iso, _ist_now())
-    if session_close_on is not None:
-        print(f"NSE is trading now ({_ist_now():%H:%M} IST): pricing every company at its "
+    if mid_session_close_date(session_iso, _ist_now()) is not None:
+        print(f"Running after NSE pre-open ({_ist_now():%H:%M} IST): pricing at the "
               f"{session_iso} close, not the live quote.")
     if "market_cap_as_of" not in df.columns:
         df["market_cap_as_of"] = pd.NA
 
     for i, symbol in enumerate(symbols, 1):
-        market_cap, price = fetch_price_snapshot(symbol, session_close_on=session_close_on)
+        market_cap, price = fetch_price_snapshot(
+            symbol, session_close_on=mid_session_close_date(session_iso, _ist_now()))
         row_mask = df["symbol"] == symbol
         previous = df.loc[row_mask, "market_cap"].iloc[0]
 
