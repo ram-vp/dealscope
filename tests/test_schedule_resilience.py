@@ -91,11 +91,17 @@ check("08:59 IST, before pre-open -> live quote is yesterday's close",
       mid_session_close_date("2026-12-10", ist(2026, 12, 11, 8, 59)) is None)
 check("09:00 IST pre-open -> re-base", mid_session_close_date("2026-12-10", ist(2026, 12, 11, 9, 0)) == date(2026, 12, 10))
 check("15:29 IST -> re-base", mid_session_close_date("2026-12-10", ist(2026, 12, 11, 15, 29)) == date(2026, 12, 10))
-check("15:30 IST close -> no re-base", mid_session_close_date("2026-12-10", ist(2026, 12, 11, 15, 30)) is None)
+check("run that started 15:10 and is at 15:40: live quote is TODAY's close -> still re-base to 10 Dec",
+      mid_session_close_date("2026-12-10", ist(2026, 12, 11, 15, 40)) == date(2026, 12, 10))
+check("run that started 08:50 and is at 09:20 -> re-base (market opened mid-run)",
+      mid_session_close_date("2026-12-10", ist(2026, 12, 11, 9, 20)) == date(2026, 12, 10))
+src = (REPO_ROOT / "refresh_daily_prices.py").read_text()
+check("checked per quote, not once per run",
+      "fetch_price_snapshot(\n            symbol, session_close_on=mid_session_close_date(session_iso, _ist_now()))" in src)
 check("Saturday -> no re-base", mid_session_close_date("2026-12-11", ist(2026, 12, 12, 10, 0)) is None)
 check("Thu 07:11 IST (run 48450494342 at 01:41 UTC) -> no re-base",
       mid_session_close_date("2026-12-09", ist(2026, 12, 10, 7, 11)) is None)
-check("session already today -> no re-base", mid_session_close_date("2026-12-11", ist(2026, 12, 11, 12, 0)) is None)
+check("session already today (run started after the close) -> no re-base", mid_session_close_date("2026-12-11", ist(2026, 12, 11, 18, 0)) is None)
 check("missing session -> no re-base", mid_session_close_date(None, ist(2026, 12, 11, 12, 0)) is None)
 check("Jan 1 2027 (Friday) 10:00 IST -> 31 Dec close",
       mid_session_close_date("2026-12-31", ist(2027, 1, 1, 10, 0)) == date(2026, 12, 31))
