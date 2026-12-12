@@ -6,7 +6,12 @@ actions, and keeps ONE tracking issue open while anything is wrong (closing
 it when everything is healthy again).
 
 Rules, in plain words:
-  * Live prices more than one weekday behind -> run the daily refresh.
+  * Live prices missing the latest weekday's close by 13:00 UTC (the daily
+    run is scheduled 11:37 UTC and takes ~40 min) -> run the daily refresh.
+    GitHub started that scheduled run up to 17 h late in Dec 2026; a
+    dispatch is not subject to that delay. On a market holiday the daily
+    job's freshness guard turns the dispatch into a no-op.
+    Reported as a problem only when 2+ weekdays behind.
   * Fundamentals older than 40 days          -> run the quarterly refresh.
   * A scheduled run failed                    -> re-run it once (re-runs are
     safe: branch names include the attempt). Failed twice -> report only.
@@ -34,7 +39,8 @@ FAILED_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
 WORKFLOWS = {"daily": "daily_price_refresh.yml", "quarterly": "quarterly_refresh.yml"}
 ISSUE_TITLE = "[DealScope] Pipeline health"
 
-PRICE_LAG_TRIGGER = 2            # weekdays behind the last completed weekday
+PRICE_LAG_TRIGGER = 2            # weekdays behind the last completed weekday -> report
+DAILY_EXPECTED_BY_UTC = (13, 0)  # a weekday's prices should be live by then
 FUNDAMENTALS_MAX_AGE_DAYS = 40   # monthly pull; site goes "stale" at 100
 COOLDOWN_HOURS = {"daily": 6, "quarterly": 72}
 BRANCH_STUCK_HOURS = 6
@@ -60,6 +66,14 @@ def _previous_weekday(d):
     while d.weekday() >= 5:
         d -= timedelta(days=1)
     return d
+
+
+def _expected_price_day(now):
+    """Latest weekday whose prices should be live at `now` (UTC)."""
+    d = now.date()
+    if d.weekday() < 5 and (now.hour, now.minute) >= DAILY_EXPECTED_BY_UTC:
+        return d
+    return _previous_weekday(d)
 
 
 def _weekdays_after(start, end):
@@ -108,6 +122,7 @@ def assess(snapshot, now):
         lag = _weekdays_after(prices, _previous_weekday(now.date()))
         if lag >= PRICE_LAG_TRIGGER:
             problems.append(f"live prices are as of {prices} ({lag} weekdays behind)")
+        if prices < _expected_price_day(now):
             if "daily" not in rerun_kinds and may_dispatch("daily"):
                 actions.append({"type": "dispatch", "workflow": WORKFLOWS["daily"]})
 

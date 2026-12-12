@@ -5,7 +5,13 @@ pings that URL (success) or URL/fail (failure) and does not swallow errors.
 On failure, opens or updates a GitHub issue so a red run is visible even
 without healthchecks.io.
 
+`start` pings URL/start when a run begins, so healthchecks.io can tell a
+run that is in progress from one that never started (GitHub delayed the
+scheduled daily run by up to 17 hours in Dec 2026). A failed start ping is
+only a warning: monitoring must never stop the refresh itself.
+
 Usage:
+    python .github/scripts/healthcheck_ping.py start
     python .github/scripts/healthcheck_ping.py success
     python .github/scripts/healthcheck_ping.py failure
 """
@@ -71,10 +77,17 @@ def write_summary(action, kind, ping_url, extra):
         f.write("\n".join(lines))
 
 
-def ping_healthchecks(url, action):
+def ping_target(url, action):
     target = url.rstrip("/")
     if action == "failure":
-        target = f"{target}/fail"
+        return f"{target}/fail"
+    if action == "start":
+        return f"{target}/start"
+    return target
+
+
+def ping_healthchecks(url, action):
+    target = ping_target(url, action)
     req = urllib.request.Request(target, method="GET")
     with urllib.request.urlopen(req, timeout=15) as resp:
         if resp.status >= 400:
@@ -140,13 +153,24 @@ def close_failure_issue(repo, token, title):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in {"success", "failure"}:
-        print("Usage: healthcheck_ping.py success|failure")
+    if len(sys.argv) < 2 or sys.argv[1] not in {"start", "success", "failure"}:
+        print("Usage: healthcheck_ping.py start|success|failure")
         sys.exit(2)
 
     action = sys.argv[1]
     kind = os.environ.get("HEALTHCHECK_KIND", "daily")
     ping_url = (os.environ.get("HEALTHCHECKS_URL") or "").strip()
+
+    if action == "start":
+        if not ping_url:
+            print("monitor start: HEALTHCHECKS_URL not set; nothing to ping")
+            return
+        try:
+            ping_healthchecks(ping_url, "start")
+            print(f"monitor {kind} start: ok")
+        except Exception as exc:  # noqa: BLE001 - never block the refresh
+            print(f"::warning::healthchecks start ping failed: {exc}")
+        return
     token = os.environ.get("GITHUB_TOKEN") or ""
     repo = os.environ.get("GITHUB_REPOSITORY") or ""
     run_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com")

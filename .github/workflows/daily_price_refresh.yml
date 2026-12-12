@@ -20,7 +20,22 @@ on:
     # after the close, not at the 09:30 IST open. Weekdays only so a weekend
     # run cannot stamp Saturday/Sunday onto Friday's last price.
     # Off the top of the hour: GitHub delayed the 11:00 slot by up to 8 hours.
+    #
+    # GitHub's schedule is best-effort. Oct-Dec 2026 the 11:37 slot started
+    # 3 -> 17 hours late (e.g. run 48714820471, due 10 Dec 11:37, started
+    # 11 Dec 04:39 UTC, so Healthchecks went DOWN at its 23:00 UTC deadline),
+    # and some firings never came. Extra slots give more chances to start on
+    # time; the freshness guard below turns every slot after the first
+    # successful one into a ~1 minute no-op. The 00:57 Tue-Sat slot is the
+    # next-morning catch-up (06:27 IST, before the 09:15 IST open). A run that
+    # still lands in market hours prices at the last close (see
+    # refresh_daily_prices.mid_session_close_date).
     - cron: '37 11 * * 1-5'
+    - cron: '7 13 * * 1-5'
+    - cron: '17 15 * * 1-5'
+    - cron: '47 18 * * 1-5'
+    - cron: '27 21 * * 1-5'
+    - cron: '57 0 * * 2-6'
   workflow_dispatch:
     inputs:
       limit:
@@ -29,6 +44,13 @@ on:
           fast smoke-test run. Leave blank for a real full run.
         required: false
         default: ''
+      force:
+        description: >-
+          Run the full refresh even if the live site already has the latest
+          session's prices (normally such a run is skipped as a no-op).
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,7 +69,8 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # 150: a run that lands in market hours makes one extra request per company.
+    timeout-minutes: 150
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -57,19 +80,37 @@ jobs:
         with:
           python-version: '3.10'
 
+      # Tells healthchecks.io a run has begun, so "late" and "running" differ.
+      # Smoke tests (limit set) never ping: they publish nothing.
+      - name: Healthcheck start
+        if: ${{ github.event.inputs.limit == '' }}
+        env:
+          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
+          HEALTHCHECK_KIND: daily
+        run: python .github/scripts/healthcheck_ping.py start
+
       - name: Install dependencies
         run: pip install pandas==2.2.2 yfinance==1.5.1
 
+      - name: Skip if the live site already has the latest session
+        id: guard
+        if: ${{ github.event.inputs.limit == '' && github.event.inputs.force != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python .github/scripts/daily_freshness_guard.py
+
       - name: Run daily price refresh
+        if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           LIMIT: ${{ github.event.inputs.limit }}
         run: python refresh_daily_prices.py "$LIMIT"
 
       - name: Regenerate frontend data from this refresh
+        if: ${{ steps.guard.outputs.skip != 'true' }}
         run: python export_for_frontend.py
 
       - name: Require frontend git credentials
-        if: ${{ github.event.inputs.limit == '' }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
         env:
           DEALSCOPE_APP_ID: ${{ vars.DEALSCOPE_APP_ID }}
           DEALSCOPE_APP_PRIVATE_KEY: ${{ secrets.DEALSCOPE_APP_PRIVATE_KEY }}
@@ -77,7 +118,7 @@ jobs:
         run: bash .github/scripts/require_frontend_credentials.sh
 
       - name: Mint short-lived GitHub App token
-        if: ${{ github.event.inputs.limit == '' && (vars.DEALSCOPE_APP_ID != '') }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' && (vars.DEALSCOPE_APP_ID != '') }}
         id: app-token
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
@@ -87,7 +128,7 @@ jobs:
           repositories: dealscope-frontend
 
       - name: Checkout dealscope-frontend (GitHub App)
-        if: ${{ github.event.inputs.limit == '' && (vars.DEALSCOPE_APP_ID != '') }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' && (vars.DEALSCOPE_APP_ID != '') }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ${{ github.repository_owner }}/dealscope-frontend
@@ -96,7 +137,7 @@ jobs:
           persist-credentials: true
 
       - name: Checkout dealscope-frontend (deploy key)
-        if: ${{ github.event.inputs.limit == '' && (vars.DEALSCOPE_APP_ID == '') }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' && (vars.DEALSCOPE_APP_ID == '') }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ${{ github.repository_owner }}/dealscope-frontend
@@ -105,7 +146,7 @@ jobs:
           persist-credentials: true
 
       - name: Push price-sync branch (never main, never force)
-        if: ${{ github.event.inputs.limit == '' }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
         id: frontend_push
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
@@ -116,7 +157,7 @@ jobs:
             "Daily price refresh: sync from dealscope backend (${{ github.run_id }})"
 
       - name: Wait until frontend apply-data-bot merges the price-sync PR
-        if: ${{ github.event.inputs.limit == '' && (steps.frontend_push.outputs.changed == 'true') }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' && (steps.frontend_push.outputs.changed == 'true') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/wait_for_frontend_pr.sh "price-sync/${{ github.run_id }}-${{ github.run_attempt }}" MERGED 90
@@ -125,14 +166,14 @@ jobs:
       # old URL (e.g. the pre-rename owner). create-pull-request then builds an invalid
       # head (old-owner:branch) and fails with Validation Failed / head invalid.
       - name: Point origin at current repository
-        if: ${{ github.event.inputs.limit == '' }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
 
       - name: Open pull request with updated market caps
-        if: ${{ github.event.inputs.limit == '' }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
         id: cpr
         uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6.1.0
         with:
@@ -151,13 +192,14 @@ jobs:
           draft: false
 
       - name: Auto-merge (low risk, price data only)
-        if: ${{ github.event.inputs.limit == '' && (steps.cpr.outputs.pull-request-number != '') }}
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' && (steps.cpr.outputs.pull-request-number != '') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/merge_pr_retry.sh "${{ steps.cpr.outputs.pull-request-number }}"
 
+      # A skipped run still reports success: the live data is current.
       - name: Healthcheck success
-        if: success()
+        if: ${{ success() && github.event.inputs.limit == '' }}
         env:
           HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
           HEALTHCHECK_KIND: daily
@@ -165,7 +207,7 @@ jobs:
         run: python .github/scripts/healthcheck_ping.py success
 
       - name: Healthcheck failure
-        if: failure()
+        if: ${{ failure() && github.event.inputs.limit == '' }}
         env:
           HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
           HEALTHCHECK_KIND: daily
