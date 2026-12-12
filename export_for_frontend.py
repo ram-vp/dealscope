@@ -34,6 +34,7 @@ from src.logic.valuation import valuation_range
 from src.data.export_checks import validate_export
 from src.data.sanitize import sanitize
 from src.safety import safe_ai_text
+from src.data.yahoo_symbols import is_rights_entitlement
 from compute_filter_bands import main as compute_filter_bands
 from compute_sector_bands import main as compute_sector_bands
 
@@ -119,6 +120,11 @@ def clean_companies_for_export(companies):
     cleaned, repairs = sanitize(companies)
     if len(repairs):
         print(f"Sanitizer repaired {len(repairs)} cell(s) in {repairs['symbol'].nunique()} row(s) before export")
+    rights = cleaned["symbol"].map(is_rights_entitlement)
+    if rights.any():
+        print(f"Dropped {int(rights.sum())} rights-entitlement row(s), not shares: "
+              f"{', '.join(sorted(cleaned.loc[rights, 'symbol'].astype(str)))}")
+        cleaned = cleaned.loc[~rights].reset_index(drop=True)
     return cleaned
 
 
@@ -170,7 +176,8 @@ def main():
             "roce_pct": clean(r["return_on_capital_employed_pct"]),
             "total_debt": clean(r["total_debt"]),
             "market_cap": clean(r["market_cap"]),
-            "market_cap_as_of": clean(r.get("market_cap_as_of")),
+            # A date with no figure reads as "refreshed then" when nothing was.
+            "market_cap_as_of": clean(r.get("market_cap_as_of")) if clean(r["market_cap"]) is not None else None,
             "net_income": clean(r["net_income"]),
             "trailing_pe": clean(r.get("trailing_pe")),
             "price_to_book": clean(r.get("price_to_book")),

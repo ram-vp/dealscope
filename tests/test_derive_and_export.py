@@ -24,6 +24,7 @@ from src.data.export_checks import ExportValidationError, validate_export
 from src.data.loaders import load_companies
 from src.data.publish_gate import evaluate_gate
 from src.data.sanitize import sanitize
+from src.data.yahoo_symbols import is_rights_entitlement  # noqa: E402
 from src.logic.scoring import score_companies
 from src.logic.valuation import valuation_range
 
@@ -133,6 +134,8 @@ finally:
 
 rows = {r["ticker"]: r for r in json.loads((tmp / "companies.json").read_text())}
 clean, _ = sanitize(load_companies())
+# The export drops NSE rights entitlements (-RE): they are not shares.
+clean = clean.loc[~clean["symbol"].map(is_rights_entitlement)].reset_index(drop=True)
 engine = valuation_range(score_companies(clean, {}, "sector_v2"), "sector_v2")
 FIELDS = {
     "revenue": "revenue", "ebitda": "ebitda", "ebitda_margin_pct": "ebitda_margin_pct",

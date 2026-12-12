@@ -74,6 +74,10 @@ def company_problems(rows, today):
                 problems.append(f"{t}: {key}={day!r} is not a past ISO date")
         if not r.get("as_of_date"):
             problems.append(f"{t}: no as_of_date")
+        if r.get("market_cap_as_of") and r.get("market_cap") is None:
+            problems.append(f"{t}: market_cap_as_of with no market_cap")
+        if str(t or "").upper().endswith("-RE"):
+            problems.append(f"{t}: rights entitlement, not a share")
     return problems
 
 

@@ -33,6 +33,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.data.paths import companies_csv_path
+from src.data.yahoo_symbols import yahoo_symbol
 
 # Deliberately conservative pacing -- weekday evenings after NSE close,
 # not 365x/year at the open. A slow, reliable job beats a fast one that
@@ -145,10 +146,11 @@ def fetch_price_snapshot(symbol, ticker_factory=None, sleep=time.sleep, session_
         ticker_factory = yf.Ticker
 
     nse_price = None
+    base = yahoo_symbol(symbol)  # e.g. AMIRCHAND is AEROPLANE on Yahoo
     for suffix in (".NS", ".BO"):
         for attempt in range(MAX_RETRIES):
             try:
-                ticker = ticker_factory(f"{symbol}{suffix}")
+                ticker = ticker_factory(f"{base}{suffix}")
                 fast_info = ticker.fast_info
                 market_cap = getattr(fast_info, "market_cap", None)
                 price = getattr(fast_info, "last_price", None)
