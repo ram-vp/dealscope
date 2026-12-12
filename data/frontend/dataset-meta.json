@@ -5,13 +5,12 @@
   "fundamentals_as_of_counts": {
     "2026-11-22": 2373,
     "2026-07-11": 3,
-    "2026-10-01": 3,
-    "2026-07-21": 2
+    "2026-10-01": 3
   },
-  "universe_size": 2381,
+  "universe_size": 2379,
   "deal_count": 727,
   "taxonomy": "sector_v2",
-  "unclassified_count": 87,
+  "unclassified_count": 85,
   "stale_after_days": 100,
   "payload": "split-v1"
 }
