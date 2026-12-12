@@ -12,6 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from export_for_frontend import clean_companies_for_export
+from src.data.yahoo_symbols import is_rights_entitlement  # noqa: E402
 from src.data.loaders import load_companies
 
 failures = 0
@@ -35,7 +36,8 @@ before_bad_holding = int((df["insider_holding_pct"] > 100).sum())
 check("fixture really contains impossible holdings", before_bad_holding > 0)
 
 cleaned = clean_companies_for_export(df)
-check("row count unchanged", len(cleaned) == len(df))
+rights = int(df["symbol"].map(is_rights_entitlement).sum())
+check("row count unchanged apart from rights entitlements", len(cleaned) == len(df) - rights, f"{len(df)} -> {len(cleaned)}, {rights} -RE")
 check("no holding above 100", not (cleaned["insider_holding_pct"] > 100).any())
 check("no |beta| above 10", not (cleaned["beta"].abs() > 10).any())
 check("no negative revenue", not (cleaned["revenue"] < 0).any())

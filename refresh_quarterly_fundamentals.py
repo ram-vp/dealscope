@@ -39,6 +39,7 @@ sys.path.insert(0, str(REPO_ROOT / "archive" / "data_pipeline_scripts"))
 
 from enrich_v2 import fetch_roce  # noqa: E402 — established ROCE formula, not reimplemented
 from src.data.paths import companies_csv_path  # noqa: E402
+from src.data.yahoo_symbols import yahoo_symbol  # noqa: E402
 
 INPUT_FILE = os.environ.get("DEALSCOPE_INPUT_FILE", str(companies_csv_path()))
 OUTPUT_DIR = Path(os.environ.get("DEALSCOPE_OUTPUT_DIR", REPO_ROOT / "data" / "snapshots"))
@@ -113,7 +114,7 @@ def scalar(frame, label):
 
 def fetch_fundamentals(symbol):
     """Return a dict of dataset-column -> value. Missing keys mean 'leave last good'."""
-    ticker = yf.Ticker(f"{symbol}.NS")
+    ticker = yf.Ticker(f"{yahoo_symbol(symbol)}.NS")
     info = None
     last_err = None
     for attempt in range(MAX_RETRIES):
@@ -174,7 +175,7 @@ def fetch_fundamentals(symbol):
         if current_assets is not None and current_liab is not None:
             out["working_capital"] = current_assets - current_liab
 
-    roce_value, _reason = fetch_roce(symbol)
+    roce_value, _reason = fetch_roce(yahoo_symbol(symbol))
     if roce_value not in ("", None):
         try:
             out["return_on_capital_employed_pct"] = float(roce_value)
