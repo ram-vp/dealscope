@@ -20,9 +20,17 @@ Intended to run on a weekday GitHub Actions schedule after NSE close and
 open a small, low-risk auto-mergeable PR (unlike the quarterly fundamentals
 refresh, which always requires human review) -- see
 .github/workflows/daily_price_refresh.yml.
+
+A company with no fresh price for STALE_AFTER_DAYS (delisted, or Yahoo lost
+the symbol) is moved out of the live CSV and appended to
+data/removed_companies.csv with a plain reason; nothing is hidden while still
+in the CSV. At most MAX_REMOVAL_SHARE of companies go in one run: if more
+would, none go and the run raises an alert (that looks like a broken feed,
+not a wave of delistings).
 """
 
 import math
+import os
 import sys
 import time
 from datetime import date
@@ -32,7 +40,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.data.paths import companies_csv_path
+from src.data.paths import PROJECT_ROOT, companies_csv_path
 from src.data.yahoo_symbols import yahoo_symbol
 
 # Deliberately conservative pacing -- weekday evenings after NSE close,
@@ -47,6 +55,11 @@ FAILURE_RATE_LIMIT = 0.10
 # real listed-company move. Those rows keep yesterday's number and count
 # as failures toward the circuit breaker.
 IMPLAUSIBLE_MOVE_RATIO = 20.0
+# No usable market cap for this many days -> off the site, onto the removed list.
+STALE_AFTER_DAYS = 30
+# The release guard (src/data/release_guard.py) allows the same 5% shrink.
+MAX_REMOVAL_SHARE = 0.05
+REMOVED_COMPANIES_CSV = PROJECT_ROOT / "data" / "removed_companies.csv"
 
 
 def is_positive_number(value):
@@ -302,6 +315,64 @@ def rescale_price_to_book(price_to_book, previous_cap, new_cap):
     return price_to_book * float(new_cap) / float(previous_cap)
 
 
+def find_stale(df, session_iso):
+    """Rows whose last good market cap is more than STALE_AFTER_DAYS before
+    this session (or was never dated), with a plain reason for each."""
+    session = pd.Timestamp(session_iso)
+    last_good = pd.to_datetime(df["market_cap_as_of"], errors="coerce")
+    stale = df[last_good.isna() | ((session - last_good).dt.days > STALE_AFTER_DAYS)]
+    reasons = [
+        f"no fresh price for over {STALE_AFTER_DAYS} days (last price "
+        f"{'never' if pd.isna(when) else when.date().isoformat()}); delisted or symbol no longer on Yahoo"
+        for when in last_good[stale.index]
+    ]
+    return stale, reasons
+
+
+def remove_stale(df, session_iso, removed_path=None, today=None):
+    """Move stale companies from `df` to the removed list.
+
+    Returns (live frame, alert text or ""). Removes nothing, and says so in
+    the alert, when more than MAX_REMOVAL_SHARE of companies would go.
+    """
+    removed_path = Path(removed_path or REMOVED_COMPANIES_CSV)
+    stale, reasons = find_stale(df, session_iso)
+    if stale.empty:
+        return df, ""
+    names = ", ".join(stale["symbol"])
+    if len(stale) > MAX_REMOVAL_SHARE * len(df):
+        print(f"::error::{len(stale)} of {len(df)} companies have no fresh price for over "
+              f"{STALE_AFTER_DAYS} days: more than {MAX_REMOVAL_SHARE:.0%}, so none were removed.")
+        return df, (f"Removal blocked: {len(stale)} of {len(df)} companies have no fresh price for over "
+                    f"{STALE_AFTER_DAYS} days, more than the {MAX_REMOVAL_SHARE:.0%} allowed in one run. "
+                    f"None were removed; they stay on the site with their last price. "
+                    f"This usually means the price feed is broken, not that they were all delisted.\n\n"
+                    f"Companies: {names}")
+    removed = pd.DataFrame({
+        "symbol": stale["symbol"].values,
+        "name": stale["name"].fillna(stale["symbol"]).values,
+        "isin": "",  # the live CSV carries no ISIN; blank, never guessed
+        "reason": reasons,
+        "date_removed": (today or _ist_now().date()).isoformat(),
+    })
+    existing = pd.read_csv(removed_path, dtype=str, keep_default_na=False)
+    existing = existing[~existing["symbol"].isin(removed["symbol"])]  # one row per symbol
+    pd.concat([existing, removed], ignore_index=True).to_csv(removed_path, index=False)
+    print(f"Removed {len(stale)} companies with no fresh price for over {STALE_AFTER_DAYS} days "
+          f"(added to {removed_path.name}): {names}")
+    lines = "\n".join(f"- {s}: {r}" for s, r in zip(removed["symbol"], removed["reason"]))
+    return df.drop(index=stale.index), (
+        f"{len(stale)} companies were taken off the site and added to data/removed_companies.csv:\n\n{lines}")
+
+
+def write_alert(text):
+    """Hand an alert to the workflow (DEALSCOPE_ALERT_FILE); local runs just print."""
+    path = os.environ.get("DEALSCOPE_ALERT_FILE")
+    if text and path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+
+
 def main():
     limit = None
     if len(sys.argv) > 1 and sys.argv[1].isdigit():
@@ -369,7 +440,9 @@ def main():
               "a limit for a real refresh.")
         return
 
+    df, alert = remove_stale(df, session_iso)
     df.to_csv(live_path, index=False)
+    write_alert(alert)
     print(f"Wrote {live_path}")
     print(f"market_cap_as_of stamped only on the {updated} rows actually refreshed today.")
 
