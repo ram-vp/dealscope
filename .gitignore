@@ -29,6 +29,7 @@ streamlit.log
 *.pdf
 *.txt
 !requirements.txt
+!requirements-pipeline.txt
 sources/
 _tmp_ocr/
 extract_tmp/

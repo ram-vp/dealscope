@@ -1,5 +1,7 @@
 # DealScope — Project Context Anchor (rebuilt 2026-07-13, last updated 2026-07-18 — supersedes all prior planning docs)
 
+> **Note, Dec 2026:** historical document. The Streamlit app on Render described here is retired (its URL returns 404). The live site is https://dealscope-screener.vercel.app (Next.js, repo `ram-vp/dealscope-frontend`), fed by this repo's GitHub Actions pipeline. For how things work now, read `README.md`, `docs/DATA_REFRESH.md` and `MAINTENANCE.md`.
+
 **Read this whole file before doing anything else in a new session.** It is kept current after every real change — if you're picking this project up fresh, this file plus the git log (`git log --oneline -20`) is enough to know exactly where things stand. Don't assume any other doc (including the archived ones) is current.
 
 **One-sentence purpose:** A free, public web tool that lets recruiters and hiring managers at corp dev / corporate finance / Big 4 deal advisory teams filter, weight-score, and get an indicative M&A valuation on ~2,046 real NSE-listed Indian companies. Built by Ram (B.Com + ACCA student, graduating 2027) as a skills-demonstration portfolio project.

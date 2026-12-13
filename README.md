@@ -1,27 +1,38 @@
 # DealScope
 
-Indian M&A target screener and peer valuation engine.
+Indian M&A target screener and peer valuation engine: about 2,380 NSE-listed companies, scored against sector peers, with indicative valuation ranges.
 
-DealScope helps you screen Indian companies as acquisition targets and compare them against peers using fundamentals, deal context, and valuation bands.
+This repo is the data side. It pulls prices and fundamentals, checks them, and publishes static JSON to the website.
 
-## Stack
+- Live site: [dealscope-screener.vercel.app](https://dealscope-screener.vercel.app)
+- Website code: [ram-vp/dealscope-frontend](https://github.com/ram-vp/dealscope-frontend) (Next.js on Vercel)
 
-- Python
-- Streamlit (`app.py`)
-- Data refresh and export scripts under the repo root and `scripts/`
+## How it runs
 
-## Related frontend
+Everything runs on GitHub Actions with no manual step (details in `docs/DATA_REFRESH.md`):
 
-The web UI lives in a separate repo:
+| Workflow | When | What |
+|---|---|---|
+| `daily_price_refresh.yml` | Weekdays after the NSE close | Market caps, then export and publish |
+| `quarterly_refresh.yml` | 16th of each month | Fundamentals, sanitizer, publish gate, publish |
+| `news_refresh.yml` | Sundays | News and filings |
+| `watchdog.yml` | Every 6 hours | Re-runs or dispatches what is late |
+| `tests.yml` | Every code PR and push to `main` | Tests, workflow lint |
 
-- [RAM-cybe/dealscope-frontend](https://github.com/RAM-cybe/dealscope-frontend)
-- Live site: [dealscope-frontend.vercel.app](https://dealscope-frontend.vercel.app)
+## Toolchain
 
-## Run locally (high level)
+- Python version: `.python-version` (one exact version for every workflow and the tests).
+- Packages: `requirements-pipeline.txt`, fully pinned, generated from `requirements-pipeline.in`.
+- Upgrades are deliberate, once a year: see `MAINTENANCE.md`.
 
-1. Clone this repo and create a Python virtual environment.
-2. Install dependencies from `requirements.txt`.
-3. Put any API keys in a local env file or Streamlit secrets (never commit them).
-4. Run the Streamlit app, for example: `streamlit run app.py`.
+## Run the tests locally
 
-See `CONTEXT.md` and `docs/` for deeper architecture and data notes.
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-pipeline.txt
+python tests/run_all.py
+```
+
+## Retired: the Streamlit app
+
+`app.py` was the first version of DealScope (Streamlit, hosted on Render). That host is gone and the website above replaced it. The file stays only because `scripts/batch_generate_rationale.py`, the manual tool that wrote the AI company profiles, reuses its prompt and model-provider code; `requirements.txt` is for that tool. Nothing in the automated pipeline uses either.

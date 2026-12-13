@@ -1,5 +1,7 @@
 # DealScope — Technical Requirements Document (TRD)
 
+> **Note, Dec 2026:** historical document. The Streamlit app on Render described here is retired (its URL returns 404). The live site is https://dealscope-screener.vercel.app (Next.js, repo `ram-vp/dealscope-frontend`), fed by this repo's GitHub Actions pipeline. For how things work now, read `README.md`, `docs/DATA_REFRESH.md` and `MAINTENANCE.md`.
+
 Standalone technical reference, extracted from `CONTEXT.md`'s prose. `CONTEXT.md`
 remains the living source of truth and the change-log; this file is the stable
 "what's locked and why" reference. Last updated 2026-07-16.

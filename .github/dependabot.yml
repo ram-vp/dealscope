@@ -1,0 +1,22 @@
+# Security updates only. Version-update PRs (weekly bumps, including majors)
+# are switched off: the pipeline runs on exact pins (requirements-pipeline.txt,
+# actions pinned by commit SHA) and is upgraded on purpose, once a year, by the
+# checklist in MAINTENANCE.md, where the tests prove the published numbers do
+# not move.
+#
+# GitHub still raises Dependabot alerts and opens a PR when a pinned package
+# has a known vulnerability (repo setting "Dependabot security updates", on).
+# open-pull-requests-limit: 0 stops version updates only; it does not apply to
+# security updates.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0

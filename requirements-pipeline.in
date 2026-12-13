@@ -1,0 +1,10 @@
+# Direct dependencies of the automated pipeline (GitHub Actions): daily and
+# quarterly refresh, export, news, universe check, and the test suite.
+# requirements-pipeline.txt pins these and everything they pull in. To change
+# a version, edit this file and regenerate (see MAINTENANCE.md):
+#   uv pip compile requirements-pipeline.in --python-version 3.13 \
+#     --python-platform x86_64-manylinux_2_28 -o requirements-pipeline.txt
+pandas==2.2.3
+numpy==2.2.6
+yfinance==1.5.1
+requests==2.34.2

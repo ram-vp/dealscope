@@ -25,6 +25,7 @@ from src.data.paths import (
     load_live_manifest,
 )
 from src.data.schema import REQUIRED_COMPANY_COLUMNS, REQUIRED_DEAL_COLUMNS
+from src.data.yahoo_symbols import is_rights_entitlement
 
 failures = 0
 checks = 0
@@ -61,8 +62,13 @@ print("\n=== dataset-meta.json matches the live CSV ===")
 meta_path = FRONTEND_DATA_DIR / "dataset-meta.json"
 check("dataset-meta.json exists", meta_path.is_file())
 meta = json.loads(meta_path.read_text())
-as_of = pd.to_datetime(companies["as_of_date"], errors="coerce")
-mcap_as_of = pd.to_datetime(companies["market_cap_as_of"], errors="coerce") if "market_cap_as_of" in companies.columns else pd.Series(dtype="datetime64[ns]")
+# What the export publishes: the CSV minus the rows it drops by design
+# (rights entitlements such as GANGAFO-RE duplicate a listed company and are
+# not shares). Comparing against the raw CSV made this test red on main from
+# the first daily export after that rule shipped (2,379 published vs 2,381).
+published = companies[~companies["symbol"].map(is_rights_entitlement)]
+as_of = pd.to_datetime(published["as_of_date"], errors="coerce")
+mcap_as_of = pd.to_datetime(published["market_cap_as_of"], errors="coerce") if "market_cap_as_of" in published.columns else pd.Series(dtype="datetime64[ns]")
 as_of_counts = as_of.dt.strftime("%Y-%m-%d").value_counts(dropna=True)
 fundamentals_mode = as_of_counts.idxmax() if len(as_of_counts) else None
 prices_max = mcap_as_of.max().strftime("%Y-%m-%d") if mcap_as_of.notna().any() else None
@@ -70,8 +76,8 @@ check("prices_as_of is the max market_cap_as_of", meta.get("prices_as_of") == pr
       f"meta={meta.get('prices_as_of')} csv={prices_max}")
 check("fundamentals_as_of is the modal as_of_date", meta.get("fundamentals_as_of") == fundamentals_mode,
       f"meta={meta.get('fundamentals_as_of')} csv={fundamentals_mode}")
-check("universe_size matches the companies CSV", meta.get("universe_size") == len(companies),
-      f"meta={meta.get('universe_size')} csv={len(companies)}")
+check("universe_size matches the published rows of the companies CSV", meta.get("universe_size") == len(published),
+      f"meta={meta.get('universe_size')} csv={len(published)} (of {len(companies)} rows)")
 check("deal_count matches the deals CSV", meta.get("deal_count") == len(deals),
       f"meta={meta.get('deal_count')} csv={len(deals)}")
 
