@@ -35,6 +35,12 @@ on:
           data/snapshots/dealscope_2026-10-01.csv
         required: false
         default: ''
+      dry_run:
+        description: >-
+          Company-list update from NSE: 'true' only reports what would be
+          added or removed; 'false' applies it. Scheduled runs always apply.
+        required: false
+        default: 'true'
 
 permissions:
   contents: write
@@ -72,6 +78,23 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements-pipeline.txt
+
+      # Adds new NSE companies and removes delisted ones (scripts/update_universe.py).
+      # NSE unreachable = no change, exit 0. A change above 5% of the universe
+      # exits 1: the pull still runs on the unchanged list, and the run is failed
+      # at the end so the list gets looked at. Limited test runs only report.
+      - name: Update company list from NSE
+        id: universe
+        if: ${{ env.GIVEN_SNAPSHOT == '' }}
+        continue-on-error: true
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'false' }}
+        run: |
+          if [[ "$DRY_RUN" == "true" || -n "$LIMIT" ]]; then
+            python scripts/update_universe.py --dry-run
+          else
+            python scripts/update_universe.py
+          fi
 
       - name: Resolve current live dataset path
         id: resolve
@@ -231,6 +254,8 @@ jobs:
             data/live.json
             data/frontend/*
             data/quality_reports/*
+            data/removed_companies.csv
+            data/universe_missing.json
           draft: false
 
       - name: Auto-merge the backend pull request
@@ -243,6 +268,12 @@ jobs:
         if: steps.promote.outputs.blocked == 'true'
         run: |
           echo "::error::Quarterly data was NOT published (publish gate blocked it). See the quarterly-reports artifact."
+          exit 1
+
+      - name: Fail the run if the company-list update failed
+        if: steps.universe.outcome == 'failure'
+        run: |
+          echo "::error::Company-list update did not apply (too many changes or an error). The data refresh ran on the unchanged list; see the 'Update company list from NSE' step."
           exit 1
 
       - name: Healthcheck success
