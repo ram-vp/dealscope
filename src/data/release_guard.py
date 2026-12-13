@@ -9,6 +9,11 @@ site's prices from 2026-10-05 back to 2026-10-02.
 
 Exit 0 = safe, 1 = would regress (reasons printed). A missing current file is
 treated as the first release.
+
+The universe may shrink by up to 5% in one release: companies with broken or
+incomplete data are removed on purpose and listed in
+data/removed_companies.csv (14 Dec 2026). A bigger drop, like the 20-company
+smoke test, still blocks.
 """
 
 from __future__ import annotations
@@ -17,7 +22,7 @@ import json
 import sys
 from pathlib import Path
 
-MAX_UNIVERSE_SHRINK = 0.01
+MAX_UNIVERSE_SHRINK = 0.05
 
 
 def _date(meta, key):
