@@ -48,6 +48,12 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-24.04
+    # A failure here doesn't turn the run red by itself: the report job below
+    # decides whether it's worth a person's attention.
+    continue-on-error: true
+    outputs:
+      outcome: ${{ steps.outcome.outputs.outcome }}
+      abort: ${{ steps.outcome.outputs.abort }}
     timeout-minutes: 300
     env:
       LIMIT: ${{ github.event.inputs.limit }}
@@ -61,6 +67,11 @@ jobs:
         with:
           # One exact version for every workflow and the tests: .python-version.
           python-version-file: .python-version
+
+      # Where a deliberate stop (a safety brake) is written down for the
+      # report job: src/data/abort_marker.py.
+      - name: Abort marker
+        run: echo "DEALSCOPE_ABORT_FILE=$RUNNER_TEMP/dealscope_abort" >> "$GITHUB_ENV"
 
       # Smoke tests (limit set) never ping healthchecks.io: they publish nothing.
       - name: Healthcheck start
@@ -123,6 +134,7 @@ jobs:
           set -e
           if [[ $rc -eq 3 ]]; then
             echo "blocked=true" >> "$GITHUB_OUTPUT"
+            echo publish_gate >> "$DEALSCOPE_ABORT_FILE"
             echo "::error::Publish gate blocked this snapshot. The site keeps its last good data."
             exit 0
           fi
@@ -245,18 +257,46 @@ jobs:
           echo "::error::Quarterly data was NOT published (publish gate blocked it). See the quarterly-reports artifact."
           exit 1
 
-      - name: Healthcheck success
-        if: ${{ success() && github.event.inputs.limit == '' }}
-        env:
-          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_QUARTERLY_URL }}
-          HEALTHCHECK_KIND: quarterly
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python .github/scripts/healthcheck_ping.py success
+      - name: Hand the outcome to the report job
+        id: outcome
+        if: always()
+        run: |
+          echo "outcome=${{ job.status }}" >> "$GITHUB_OUTPUT"
+          echo "abort=$(sort -u "${DEALSCOPE_ABORT_FILE:-/nonexistent}" 2>/dev/null | paste -sd, -)" >> "$GITHUB_OUTPUT"
 
-      - name: Healthcheck failure
-        if: ${{ failure() && github.event.inputs.limit == '' }}
+  # Decides whether a person needs to hear about this run (pipeline_alert.py):
+  # a safety brake, or live data past its limit (prices more than 3 trading
+  # sessions behind, fundamentals more than 60 days old), turns the run red,
+  # pings healthchecks.io /fail and opens an issue. Any other failure is
+  # retried by the next trigger and stays quiet. Smoke tests (limit set) never
+  # report.
+  report:
+    needs: refresh
+    if: ${{ always() && github.event.inputs.limit == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout (scripts only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            src/data
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version-file: .python-version
+
+      - name: Report
         env:
+          KIND: quarterly
+          OUTCOME: ${{ needs.refresh.outputs.outcome }}
+          ABORT: ${{ needs.refresh.outputs.abort }}
           HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_QUARTERLY_URL }}
-          HEALTHCHECK_KIND: quarterly
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python .github/scripts/healthcheck_ping.py failure
+        run: python .github/scripts/pipeline_alert.py

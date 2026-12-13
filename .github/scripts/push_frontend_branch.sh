@@ -54,6 +54,8 @@ fi
 REPO_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 if ! (cd "$REPO_ROOT_DIR" && python3 -m src.data.release_guard "$SRC_DIR/dataset-meta.json" "${CURRENT_META:-/nonexistent}"); then
   echo "::error::Release guard blocked this publish; the live site keeps its current data."
+  # A deliberate stop: the report job alerts at once (src/data/abort_marker.py).
+  if [[ -n "${DEALSCOPE_ABORT_FILE:-}" ]]; then echo release_guard >> "$DEALSCOPE_ABORT_FILE"; fi
   exit 1
 fi
 

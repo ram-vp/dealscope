@@ -38,6 +38,8 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "archive" / "data_pipeline_scripts"))
 
 from enrich_v2 import fetch_roce  # noqa: E402 — established ROCE formula, not reimplemented
+from src.data.abort_marker import record_abort  # noqa: E402
+from src.data.lifecycle import counts_toward_breaker, is_fetched  # noqa: E402
 from src.data.paths import companies_csv_path  # noqa: E402
 from src.data.yahoo_symbols import yahoo_symbol  # noqa: E402
 
@@ -208,6 +210,7 @@ def is_landed(fields):
 
 
 def pull_is_broken(failed, attempted):
+    """Stale and delisted companies are left out of both counts by the caller."""
     return attempted <= 0 or failed / attempted > FAILURE_RATE_LIMIT
 
 
@@ -216,7 +219,9 @@ def main():
     df = pd.read_csv(INPUT_FILE)
     print(f"Loaded {len(df)} companies, {len(df.columns)} columns")
 
-    symbols = df["symbol"].tolist()
+    statuses = dict(zip(df["symbol"], df["status"] if "status" in df.columns else ["ok"] * len(df)))
+    # Delisted companies are history: their last numbers stay, untouched.
+    symbols = [s for s in df["symbol"].tolist() if is_fetched(statuses.get(s))]
     limit = os.environ.get("DEALSCOPE_LIMIT")
     if limit:
         symbols = symbols[: int(limit)]
@@ -224,10 +229,13 @@ def main():
               f"(output still has all {len(df)} rows)")
 
     merged = df.copy()
-    updated, failed = 0, 0
+    updated, failed, stale_failed = 0, 0, 0
 
     for i, symbol in enumerate(symbols, 1):
         print(f"[{i}/{len(symbols)}] {symbol}.NS ...", end=" ", flush=True)
+        # A stale company (no usable price for 30+ days) is still tried, but
+        # it can't push the pull over its failure limit.
+        counted = counts_toward_breaker(statuses.get(symbol))
         try:
             fields = fetch_fundamentals(symbol)
             if is_landed(fields):
@@ -235,10 +243,12 @@ def main():
                 updated += 1
                 print("OK")
             else:
-                failed += 1
+                failed += counted
+                stale_failed += not counted
                 print("EMPTY: no fundamentals returned; keeping last good")
         except Exception as exc:
-            failed += 1
+            failed += counted
+            stale_failed += not counted
             print(f"ERROR: {str(exc)[:80]}")
 
         if i % BATCH_SIZE == 0:
@@ -248,9 +258,12 @@ def main():
         time.sleep(SLEEP_BETWEEN)
 
     attempted = updated + failed
+    if stale_failed:
+        print(f"{stale_failed} stale companies returned nothing (not counted toward the limit)")
     if pull_is_broken(failed, attempted):
         print(f"::error::Fundamentals pull is broken: {failed}/{attempted} tickers returned nothing "
               f"(limit {FAILURE_RATE_LIMIT:.0%}). Nothing will be promoted.")
+        record_abort("quarterly_pull_broken")
         sys.exit(1)
 
     merged.to_csv(OUTPUT_CSV, index=False)

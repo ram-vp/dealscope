@@ -25,6 +25,7 @@ from src.data.paths import (
     load_live_manifest,
 )
 from src.data.schema import REQUIRED_COMPANY_COLUMNS, REQUIRED_DEAL_COLUMNS
+from src.data.lifecycle import is_published
 from src.data.yahoo_symbols import is_rights_entitlement
 
 failures = 0
@@ -63,10 +64,10 @@ meta_path = FRONTEND_DATA_DIR / "dataset-meta.json"
 check("dataset-meta.json exists", meta_path.is_file())
 meta = json.loads(meta_path.read_text())
 # What the export publishes: the CSV minus the rows it drops by design
-# (rights entitlements such as GANGAFO-RE duplicate a listed company and are
-# not shares). Comparing against the raw CSV made this test red on main from
+# (delisted companies, and rights entitlements such as GANGAFO-RE, which
+# duplicate a listed company and are not shares). Comparing against the raw CSV made this test red on main from
 # the first daily export after that rule shipped (2,379 published vs 2,381).
-published = companies[~companies["symbol"].map(is_rights_entitlement)]
+published = companies[companies["status"].map(is_published) & ~companies["symbol"].map(is_rights_entitlement)]
 as_of = pd.to_datetime(published["as_of_date"], errors="coerce")
 mcap_as_of = pd.to_datetime(published["market_cap_as_of"], errors="coerce") if "market_cap_as_of" in published.columns else pd.Series(dtype="datetime64[ns]")
 as_of_counts = as_of.dt.strftime("%Y-%m-%d").value_counts(dropna=True)

@@ -17,7 +17,12 @@ import json
 import sys
 from pathlib import Path
 
-MAX_UNIVERSE_SHRINK = 0.01
+# Companies now leave the site on purpose: stale after 30 days without a
+# market cap, delisted after two universe checks off the exchange list.
+# The universe brake stops any run that would change more than 5% at once
+# (src/data/universe.py), so this guard allows the same 5% and still blocks
+# a broken export (the 2026-10-06 smoke test published 20 companies).
+MAX_UNIVERSE_SHRINK = 0.05
 
 
 def _date(meta, key):

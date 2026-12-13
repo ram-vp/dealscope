@@ -86,9 +86,15 @@ def ping_target(url, action):
     return target
 
 
-def ping_healthchecks(url, action):
+def ping_healthchecks(url, action, body=None):
+    """GET the ping URL, or POST when there's a note: healthchecks.io keeps
+    the body in the check's event log."""
     target = ping_target(url, action)
-    req = urllib.request.Request(target, method="GET")
+    if body:
+        req = urllib.request.Request(target, data=str(body)[:10000].encode("utf-8"), method="POST")
+        req.add_header("Content-Type", "text/plain; charset=utf-8")
+    else:
+        req = urllib.request.Request(target, method="GET")
     with urllib.request.urlopen(req, timeout=15) as resp:
         if resp.status >= 400:
             raise RuntimeError(f"healthchecks ping HTTP {resp.status}")
@@ -109,12 +115,14 @@ def find_open_issue(repo, token, title):
     return None
 
 
-def ensure_failure_issue(repo, token, title, run_url):
+def ensure_failure_issue(repo, token, title, run_url, detail="", opening=None):
     body = (
-        "The scheduled refresh failed. This issue is opened automatically so "
-        "the failure is visible — it is not a data bug in the live site "
-        "(failed runs do not publish).\n\n"
-        f"Failed run: {run_url or '(unknown)'}\n"
+        (opening or "The scheduled refresh failed. This issue is opened automatically so "
+         "the failure is visible — it is not a data bug in the live site "
+         "(failed runs do not publish).")
+        + "\n\n"
+        + (f"{detail}\n\n" if detail else "")
+        + f"Run: {run_url or '(unknown)'}\n"
     )
     existing = find_open_issue(repo, token, title)
     if existing:
@@ -122,7 +130,7 @@ def ensure_failure_issue(repo, token, title, run_url):
             "POST",
             f"https://api.github.com/repos/{repo}/issues/{existing['number']}/comments",
             token,
-            {"body": f"Failed again: {run_url or '(unknown)'}"},
+            {"body": f"Again: {run_url or '(unknown)'}" + (f"\n\n{detail}" if detail else "")},
         )
         return existing["html_url"]
     created = request(

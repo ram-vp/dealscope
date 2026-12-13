@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from .derive import derive_fields
+from .lifecycle import is_published
 from .paths import companies_csv_path, deals_csv_path
 from .schema import (
     ALL_BUCKETS,
@@ -42,10 +43,10 @@ def load_companies(path=None):
     # "never a blank screen" principle.
     df["name"] = df["name"].fillna(df["symbol"])
 
-    # status is a yfinance fetch-status flag, not part of the PRD schema. Every
-    # row is currently "ok"; filtering defensively means a future non-"ok" row
-    # (e.g. delisted) can't silently corrupt the universe.
-    df = df[df["status"] == "ok"].copy()
+    # status is where a company is in its life on the site (lifecycle.py):
+    # ok, new and stale are published; delisted rows stay in the CSV as
+    # history but never reach scoring, valuation or the site.
+    df = df[df["status"].map(is_published)].copy()
 
     # Placeholder zeros, contradicting margins and frozen P/Es: see derive.py.
     df = derive_fields(df)
