@@ -10,10 +10,16 @@ run that is in progress from one that never started (GitHub delayed the
 scheduled daily run by up to 17 hours in Dec 2026). A failed start ping is
 only a warning: monitoring must never stop the refresh itself.
 
+`notice` raises an alert on a run that otherwise succeeded: the daily refresh
+writes one to DEALSCOPE_ALERT_FILE when it removes companies or a removal is
+blocked (refresh_daily_prices.py). No file, or an empty one, means a normal
+run: nothing is sent.
+
 Usage:
     python .github/scripts/healthcheck_ping.py start
     python .github/scripts/healthcheck_ping.py success
     python .github/scripts/healthcheck_ping.py failure
+    python .github/scripts/healthcheck_ping.py notice
 """
 
 from __future__ import annotations
@@ -33,6 +39,7 @@ ISSUE_TITLE = {
     # Needs its own title: unknown kinds share (and would close) the daily issue.
     "news": "[DealScope] News refresh failed",
 }
+NOTICE_TITLE = "[DealScope] Companies removed from the site"
 def request(method, url, token, body=None, _redirects=0):
     """GitHub API call. Follow 301/302/307/308 even for POST/PATCH.
 
@@ -86,15 +93,9 @@ def ping_target(url, action):
     return target
 
 
-def ping_healthchecks(url, action, body=None):
-    """GET the ping URL, or POST when there's a note: healthchecks.io keeps
-    the body in the check's event log."""
+def ping_healthchecks(url, action):
     target = ping_target(url, action)
-    if body:
-        req = urllib.request.Request(target, data=str(body)[:10000].encode("utf-8"), method="POST")
-        req.add_header("Content-Type", "text/plain; charset=utf-8")
-    else:
-        req = urllib.request.Request(target, method="GET")
+    req = urllib.request.Request(target, method="GET")
     with urllib.request.urlopen(req, timeout=15) as resp:
         if resp.status >= 400:
             raise RuntimeError(f"healthchecks ping HTTP {resp.status}")
@@ -115,22 +116,20 @@ def find_open_issue(repo, token, title):
     return None
 
 
-def ensure_failure_issue(repo, token, title, run_url, detail="", opening=None):
-    body = (
-        (opening or "The scheduled refresh failed. This issue is opened automatically so "
-         "the failure is visible — it is not a data bug in the live site "
-         "(failed runs do not publish).")
-        + "\n\n"
-        + (f"{detail}\n\n" if detail else "")
-        + f"Run: {run_url or '(unknown)'}\n"
+def ensure_failure_issue(repo, token, title, run_url, detail=None):
+    body = detail or (
+        "The scheduled refresh failed. This issue is opened automatically so "
+        "the failure is visible — it is not a data bug in the live site "
+        "(failed runs do not publish)."
     )
+    body += f"\n\n{'Run' if detail else 'Failed run'}: {run_url or '(unknown)'}\n"
     existing = find_open_issue(repo, token, title)
     if existing:
         request(
             "POST",
             f"https://api.github.com/repos/{repo}/issues/{existing['number']}/comments",
             token,
-            {"body": f"Again: {run_url or '(unknown)'}" + (f"\n\n{detail}" if detail else "")},
+            {"body": body if detail else f"Failed again: {run_url or '(unknown)'}"},
         )
         return existing["html_url"]
     created = request(
@@ -160,14 +159,37 @@ def close_failure_issue(repo, token, title):
     )
 
 
+def notice():
+    """Open (or comment on) the notice issue if the run left an alert."""
+    path = os.environ.get("DEALSCOPE_ALERT_FILE") or ""
+    text = open(path, encoding="utf-8").read().strip() if path and os.path.isfile(path) else ""
+    if not text:
+        print("monitor notice: nothing to report")
+        return 0
+    print(f"::warning::{text.splitlines()[0]}")
+    token = os.environ.get("GITHUB_TOKEN") or ""
+    repo = os.environ.get("GITHUB_REPOSITORY") or ""
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/{run_id}"
+    if not (token and repo):
+        print("::error::GITHUB_TOKEN or GITHUB_REPOSITORY missing; cannot open the notice issue")
+        return 1
+    issue_url = ensure_failure_issue(repo, token, NOTICE_TITLE, run_url, detail=text)
+    print(f"monitor notice: {issue_url}")
+    return 0
+
+
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in {"start", "success", "failure"}:
-        print("Usage: healthcheck_ping.py start|success|failure")
+    if len(sys.argv) < 2 or sys.argv[1] not in {"start", "success", "failure", "notice"}:
+        print("Usage: healthcheck_ping.py start|success|failure|notice")
         sys.exit(2)
 
     action = sys.argv[1]
     kind = os.environ.get("HEALTHCHECK_KIND", "daily")
     ping_url = (os.environ.get("HEALTHCHECKS_URL") or "").strip()
+
+    if action == "notice":
+        sys.exit(notice())
 
     if action == "start":
         if not ping_url:

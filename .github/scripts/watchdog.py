@@ -11,18 +11,12 @@ Rules, in plain words:
     GitHub started that scheduled run up to 17 h late in Dec 2026; a
     dispatch is not subject to that delay. On a market holiday the daily
     job's freshness guard turns the dispatch into a no-op.
+    Reported as a problem only when 2+ weekdays behind.
   * Fundamentals older than 40 days          -> run the quarterly refresh.
   * A scheduled run failed                    -> re-run it once (re-runs are
-    safe: branch names include the attempt).
+    safe: branch names include the attempt). Failed twice -> report only.
   * A workflow GitHub disabled for inactivity -> enable it again.
-
-Only what visitors would notice opens the "Pipeline health" issue (the same
-rules as the refresh workflows' report job, in staleness.py): prices more
-than 3 trading sessions behind, fundamentals more than 60 days old, or a live
-site whose dates can't be read. Everything else above is repaired or retried
-and only logged as a note: a run that failed twice, a disabled workflow, a
-data branch waiting on the frontend. Left alone, any of those ends in stale
-data, which is then reported.
+  * A data branch stuck on the frontend for hours -> report it.
 Dispatches are rate-limited (6h daily, 72h quarterly) so it can never loop.
 """
 
@@ -35,16 +29,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timedelta, timezone
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from staleness import (  # noqa: E402
-    expected_price_day as _expected_price_day,
-    fundamentals_age,
-    fundamentals_problem,
-    parse_day as _parse_day,
-    price_problem,
-)
+from datetime import date, datetime, timedelta, timezone
 
 BACKEND = os.environ.get("GITHUB_REPOSITORY", "ram-vp/dealscope")
 _OWNER = BACKEND.split("/", 1)[0]
@@ -54,10 +39,19 @@ FAILED_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
 WORKFLOWS = {"daily": "daily_price_refresh.yml", "quarterly": "quarterly_refresh.yml"}
 ISSUE_TITLE = "[DealScope] Pipeline health"
 
-FUNDAMENTALS_MAX_AGE_DAYS = 40   # dispatch the monthly pull; reported past 60 (staleness.py)
+PRICE_LAG_TRIGGER = 2            # weekdays behind the last completed weekday -> report
+DAILY_EXPECTED_BY_UTC = (13, 0)  # a weekday's prices should be live by then
+FUNDAMENTALS_MAX_AGE_DAYS = 40   # monthly pull; site goes "stale" at 100
 COOLDOWN_HOURS = {"daily": 6, "quarterly": 72}
 BRANCH_STUCK_HOURS = 6
 ACTIVE_STATES = {"queued", "in_progress", "waiting", "requested", "pending"}
+
+
+def _parse_day(value):
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
 
 
 def _parse_ts(value):
@@ -67,8 +61,32 @@ def _parse_ts(value):
         return None
 
 
+def _previous_weekday(d):
+    d -= timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def _expected_price_day(now):
+    """Latest weekday whose prices should be live at `now` (UTC)."""
+    d = now.date()
+    if d.weekday() < 5 and (now.hour, now.minute) >= DAILY_EXPECTED_BY_UTC:
+        return d
+    return _previous_weekday(d)
+
+
+def _weekdays_after(start, end):
+    n, d = 0, start
+    while d < end:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            n += 1
+    return n
+
+
 def assess(snapshot, now):
-    actions, problems, notes = [], [], []
+    actions, problems = [], []
     meta = snapshot.get("meta") or {}
     runs = snapshot.get("runs") or {}
 
@@ -94,25 +112,28 @@ def assess(snapshot, now):
                 actions.append({"type": "rerun", "run_id": latest["id"], "workflow": WORKFLOWS[kind]})
                 rerun_kinds.add(kind)
             else:
-                notes.append(f"{WORKFLOWS[kind]} failed twice (run {latest['id']}); not retried again")
+                problems.append(f"{WORKFLOWS[kind]} failed twice (run {latest['id']}); needs the fix in its tracking issue")
 
     # 2. Prices.
     prices = _parse_day(meta.get("prices_as_of"))
-    problem = price_problem(meta.get("prices_as_of"), now)
-    if problem:
-        problems.append(problem)
-    if prices is not None:
+    if prices is None:
+        problems.append("cannot read prices_as_of from the live dataset")
+    else:
+        lag = _weekdays_after(prices, _previous_weekday(now.date()))
+        if lag >= PRICE_LAG_TRIGGER:
+            problems.append(f"live prices are as of {prices} ({lag} weekdays behind)")
         if prices < _expected_price_day(now):
             if "daily" not in rerun_kinds and may_dispatch("daily"):
                 actions.append({"type": "dispatch", "workflow": WORKFLOWS["daily"]})
 
     # 3. Fundamentals.
-    problem = fundamentals_problem(meta.get("fundamentals_as_of"), now)
-    if problem:
-        problems.append(problem)
-    age = fundamentals_age(meta.get("fundamentals_as_of"), now)
-    if age is not None:
+    funda = _parse_day(meta.get("fundamentals_as_of"))
+    if funda is None:
+        problems.append("cannot read fundamentals_as_of from the live dataset")
+    else:
+        age = (now.date() - funda).days
         if age > FUNDAMENTALS_MAX_AGE_DAYS:
+            problems.append(f"fundamentals are {age} days old (as of {funda})")
             if "quarterly" not in rerun_kinds and may_dispatch("quarterly"):
                 actions.append({"type": "dispatch", "workflow": WORKFLOWS["quarterly"]})
 
@@ -122,16 +143,16 @@ def assess(snapshot, now):
             continue
         if state == "disabled_inactivity":
             actions.append({"type": "enable", "workflow": name})
-            notes.append(f"{name} had been disabled for inactivity; re-enabling")
+            problems.append(f"{name} had been disabled for inactivity; re-enabling")
         else:
-            notes.append(f"{name} is {state} (left alone: a person disabled it)")
+            problems.append(f"{name} is {state} (left alone: a person disabled it)")
 
     # 5. Stuck data branches on the frontend.
     for branch in snapshot.get("branches") or []:
         if float(branch.get("age_hours") or 0) > BRANCH_STUCK_HOURS:
-            notes.append(f"frontend branch {branch['name']} has been waiting {branch['age_hours']:.0f}h to be applied")
+            problems.append(f"frontend branch {branch['name']} has been waiting {branch['age_hours']:.0f}h to be applied")
 
-    return {"actions": actions, "problems": problems, "notes": notes}
+    return {"actions": actions, "problems": problems}
 
 
 # ---------------------------------------------------------------------------
@@ -155,16 +176,7 @@ MONTHS = {m: i + 1 for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Ju
 
 
 def meta_from_site():
-    # A one-off blip (a Vercel edge hiccup) used to open and, six hours later,
-    # close the health issue. Three tries over about a minute first.
-    for attempt in range(3):
-        try:
-            html = fetch_text(f"{SITE_URL}?watchdog={int(time.time())}-{attempt}")
-            break
-        except Exception:  # noqa: BLE001 - retried, then raised
-            if attempt == 2:
-                raise
-            time.sleep(30)
+    html = fetch_text(f"{SITE_URL}?watchdog={int(time.time())}")
     m = re.search(r"Prices as of (\d{1,2}) ([A-Z][a-z]{2}) (\d{4})\. Fundamentals as of (\d{1,2}) ([A-Z][a-z]{2}) (\d{4})", html)
     if not m:
         return None
@@ -240,15 +252,15 @@ def main():
     snapshot = gather(now)
     result = assess(snapshot, now)
     print(json.dumps({"meta": snapshot["meta"], **result}, indent=2, default=str))
+    errors = []
     for action in result["actions"]:
         try:
             execute(action)
-        except Exception as exc:  # noqa: BLE001 - retried in 6 hours; stale data is what gets reported
-            print(f"::warning::could not execute {action}: {exc}")
-    for note in result["notes"]:
-        print(f"note: {note}")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"could not execute {action}: {exc}")
+    problems = result["problems"] + errors
     try:
-        sync_issue(result["problems"])
+        sync_issue(problems)
     except Exception as exc:  # noqa: BLE001
         print(f"::error::could not update the tracking issue: {exc}")
         return 1

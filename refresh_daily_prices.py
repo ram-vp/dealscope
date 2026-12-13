@@ -20,9 +20,17 @@ Intended to run on a weekday GitHub Actions schedule after NSE close and
 open a small, low-risk auto-mergeable PR (unlike the quarterly fundamentals
 refresh, which always requires human review) -- see
 .github/workflows/daily_price_refresh.yml.
+
+A company with no fresh price for STALE_AFTER_DAYS (delisted, or Yahoo lost
+the symbol) is moved out of the live CSV and appended to
+data/removed_companies.csv with a plain reason; nothing is hidden while still
+in the CSV. At most MAX_REMOVAL_SHARE of companies go in one run: if more
+would, none go and the run raises an alert (that looks like a broken feed,
+not a wave of delistings).
 """
 
 import math
+import os
 import sys
 import time
 from datetime import date
@@ -32,15 +40,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.data.abort_marker import record_abort
-from src.data.lifecycle import (
-    STALE_AFTER_DAYS,
-    counts_toward_breaker,
-    is_fetched,
-    next_price_health,
-    status_of,
-)
-from src.data.paths import companies_csv_path
+from src.data.paths import PROJECT_ROOT, companies_csv_path
 from src.data.yahoo_symbols import yahoo_symbol
 
 # Deliberately conservative pacing -- weekday evenings after NSE close,
@@ -55,6 +55,11 @@ FAILURE_RATE_LIMIT = 0.10
 # real listed-company move. Those rows keep yesterday's number and count
 # as failures toward the circuit breaker.
 IMPLAUSIBLE_MOVE_RATIO = 20.0
+# No usable market cap for this many days -> off the site, onto the removed list.
+STALE_AFTER_DAYS = 30
+# The release guard (src/data/release_guard.py) allows the same 5% shrink.
+MAX_REMOVAL_SHARE = 0.05
+REMOVED_COMPANIES_CSV = PROJECT_ROOT / "data" / "removed_companies.csv"
 
 
 def is_positive_number(value):
@@ -103,9 +108,7 @@ def circuit_breaker_tripped(failed, attempted, updated=None):
 
     Trips when nothing was attempted, nothing succeeded, or more than
     FAILURE_RATE_LIMIT of attempted (previously-capped) names failed —
-    including names rejected as implausible one-day moves. Companies already
-    marked stale or delisted are left out of all three counts by the caller
-    (src/data/lifecycle.py), so a few permanently broken symbols can't trip it.
+    including names rejected as implausible one-day moves.
     """
     if attempted <= 0:
         return True
@@ -312,6 +315,64 @@ def rescale_price_to_book(price_to_book, previous_cap, new_cap):
     return price_to_book * float(new_cap) / float(previous_cap)
 
 
+def find_stale(df, session_iso):
+    """Rows whose last good market cap is more than STALE_AFTER_DAYS before
+    this session (or was never dated), with a plain reason for each."""
+    session = pd.Timestamp(session_iso)
+    last_good = pd.to_datetime(df["market_cap_as_of"], errors="coerce")
+    stale = df[last_good.isna() | ((session - last_good).dt.days > STALE_AFTER_DAYS)]
+    reasons = [
+        f"no fresh price for over {STALE_AFTER_DAYS} days (last price "
+        f"{'never' if pd.isna(when) else when.date().isoformat()}); delisted or symbol no longer on Yahoo"
+        for when in last_good[stale.index]
+    ]
+    return stale, reasons
+
+
+def remove_stale(df, session_iso, removed_path=None, today=None):
+    """Move stale companies from `df` to the removed list.
+
+    Returns (live frame, alert text or ""). Removes nothing, and says so in
+    the alert, when more than MAX_REMOVAL_SHARE of companies would go.
+    """
+    removed_path = Path(removed_path or REMOVED_COMPANIES_CSV)
+    stale, reasons = find_stale(df, session_iso)
+    if stale.empty:
+        return df, ""
+    names = ", ".join(stale["symbol"])
+    if len(stale) > MAX_REMOVAL_SHARE * len(df):
+        print(f"::error::{len(stale)} of {len(df)} companies have no fresh price for over "
+              f"{STALE_AFTER_DAYS} days: more than {MAX_REMOVAL_SHARE:.0%}, so none were removed.")
+        return df, (f"Removal blocked: {len(stale)} of {len(df)} companies have no fresh price for over "
+                    f"{STALE_AFTER_DAYS} days, more than the {MAX_REMOVAL_SHARE:.0%} allowed in one run. "
+                    f"None were removed; they stay on the site with their last price. "
+                    f"This usually means the price feed is broken, not that they were all delisted.\n\n"
+                    f"Companies: {names}")
+    removed = pd.DataFrame({
+        "symbol": stale["symbol"].values,
+        "name": stale["name"].fillna(stale["symbol"]).values,
+        "isin": "",  # the live CSV carries no ISIN; blank, never guessed
+        "reason": reasons,
+        "date_removed": (today or _ist_now().date()).isoformat(),
+    })
+    existing = pd.read_csv(removed_path, dtype=str, keep_default_na=False)
+    existing = existing[~existing["symbol"].isin(removed["symbol"])]  # one row per symbol
+    pd.concat([existing, removed], ignore_index=True).to_csv(removed_path, index=False)
+    print(f"Removed {len(stale)} companies with no fresh price for over {STALE_AFTER_DAYS} days "
+          f"(added to {removed_path.name}): {names}")
+    lines = "\n".join(f"- {s}: {r}" for s, r in zip(removed["symbol"], removed["reason"]))
+    return df.drop(index=stale.index), (
+        f"{len(stale)} companies were taken off the site and added to data/removed_companies.csv:\n\n{lines}")
+
+
+def write_alert(text):
+    """Hand an alert to the workflow (DEALSCOPE_ALERT_FILE); local runs just print."""
+    path = os.environ.get("DEALSCOPE_ALERT_FILE")
+    if text and path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+
+
 def main():
     limit = None
     if len(sys.argv) > 1 and sys.argv[1].isdigit():
@@ -319,22 +380,12 @@ def main():
 
     live_path = companies_csv_path()
     df = pd.read_csv(live_path)
-    if "status" not in df.columns:
-        df["status"] = "ok"
-    for column in ("price_fail_since", "price_fail_runs"):
-        if column not in df.columns:
-            df[column] = pd.Series([pd.NA] * len(df), dtype="object")
-        else:
-            df[column] = df[column].astype("object")
-    # Delisted companies are history: never fetched, never published.
-    symbols = [s for s, st in zip(df["symbol"], df["status"]) if is_fetched(st)]
+    symbols = df["symbol"].tolist()
     if limit:
         symbols = symbols[:limit]
         print(f"TEST MODE: limiting to first {limit} symbols")
 
     updated, failed, skipped = 0, 0, 0
-    uncounted_updated, uncounted_failed = 0, 0
-    became_stale, recovered = [], []
     session_iso = last_trading_session()
     if mid_session_close_date(session_iso, _ist_now()) is not None:
         print(f"Running after NSE pre-open ({_ist_now():%H:%M} IST): pricing at the "
@@ -347,8 +398,6 @@ def main():
             symbol, session_close_on=mid_session_close_date(session_iso, _ist_now()))
         row_mask = df["symbol"] == symbol
         previous = df.loc[row_mask, "market_cap"].iloc[0]
-        status_before = status_of(df.loc[row_mask, "status"].iloc[0])
-        counted = counts_toward_breaker(status_before)
 
         decision = classify_price_update(previous, market_cap)
         if decision == "update":
@@ -357,32 +406,14 @@ def main():
             if "price_to_book" in df.columns:
                 df.loc[row_mask, "price_to_book"] = rescale_price_to_book(
                     df.loc[row_mask, "price_to_book"].iloc[0], previous, market_cap)
-            if counted:
-                updated += 1
-            else:
-                uncounted_updated += 1
+            updated += 1
         elif decision == "fail":
             # Had a real cap yesterday, didn't get a usable one today —
             # keep last good, do not stamp today's date on a number we
             # did not refresh (or on a 20x feed error).
-            if counted:
-                failed += 1
-            else:
-                uncounted_failed += 1
+            failed += 1
         else:
             skipped += 1
-
-        status_after, since, runs = next_price_health(
-            status_before, df.loc[row_mask, "price_fail_since"].iloc[0],
-            df.loc[row_mask, "price_fail_runs"].iloc[0], decision, session_iso,
-            last_good=df.loc[row_mask, "market_cap_as_of"].iloc[0])
-        df.loc[row_mask, "status"] = status_after
-        df.loc[row_mask, "price_fail_since"] = since if since else pd.NA
-        df.loc[row_mask, "price_fail_runs"] = runs if runs else pd.NA
-        if status_after == "stale" and status_before != "stale":
-            became_stale.append(symbol)
-        elif status_before == "stale" and status_after != "stale":
-            recovered.append(symbol)
 
         if i % 100 == 0:
             print(f"  {i}/{len(symbols)} processed ({updated} updated, {failed} failed, {skipped} no-cap)")
@@ -392,14 +423,6 @@ def main():
     attempted = updated + failed
     print(f"\nDone: {updated} updated, {failed} failed, {skipped} already-uncapped "
           f"out of {len(symbols)} (attempted={attempted})")
-    if uncounted_updated or uncounted_failed:
-        print(f"Stale companies (outside the circuit breaker): {uncounted_updated} came back, "
-              f"{uncounted_failed} still failing")
-    if became_stale:
-        print(f"Taken off the site after {STALE_AFTER_DAYS}+ days without a usable market cap "
-              f"(rows kept as history): {', '.join(became_stale)}")
-    if recovered:
-        print(f"Back to normal: {', '.join(recovered)}")
 
     if circuit_breaker_tripped(failed, attempted, updated=updated):
         rate = (failed / attempted) if attempted else 1.0
@@ -408,7 +431,6 @@ def main():
             f"({rate:.0%} > {FAILURE_RATE_LIMIT:.0%}, updated={updated}). "
             "Not writing. Last good dataset is unchanged."
         )
-        record_abort("circuit_breaker")
         sys.exit(1)
 
     if limit:
@@ -418,7 +440,9 @@ def main():
               "a limit for a real refresh.")
         return
 
+    df, alert = remove_stale(df, session_iso)
     df.to_csv(live_path, index=False)
+    write_alert(alert)
     print(f"Wrote {live_path}")
     print(f"market_cap_as_of stamped only on the {updated} rows actually refreshed today.")
 

@@ -249,20 +249,8 @@ guard_step = next((b for n, b in steps.items() if "daily_freshness_guard.py" in 
 check("guard step has id: guard", "id: guard" in guard_step)
 check("guard never runs for smoke tests or forced runs",
       "github.event.inputs.limit == ''" in guard_step and "github.event.inputs.force != 'true'" in guard_step)
-check("'Healthcheck start' never fires for a limit smoke test", "github.event.inputs.limit == ''" in steps.get("Healthcheck start", ""))
-
-
-def report_job(text):
-    """The `report` job (success/failure pings and issues since Dec 2026)."""
-    return text.split("\n  report:\n", 1)[1] if "\n  report:\n" in text else ""
-
-
-report = report_job(wf)
-check("a report job sends the success/failure pings", "pipeline_alert.py" in report and "HEALTHCHECKS_DAILY_URL" in report)
-check("the report job never runs for a limit smoke test", "github.event.inputs.limit == ''" in report.split("\n    steps:")[0])
-check("the report job runs whatever the refresh did (always())", "always()" in report.split("\n    steps:")[0])
-check("a refresh failure alone can't turn the run red (report job decides)", "continue-on-error: true" in wf.split("\n  report:\n")[0])
-check("no other step pings success or failure", "healthcheck_ping.py success" not in wf and "healthcheck_ping.py failure" not in wf)
+for n in ("Healthcheck start", "Healthcheck success", "Healthcheck failure"):
+    check(f"'{n}' never fires for a limit smoke test", "github.event.inputs.limit == ''" in steps.get(n, ""))
 order = list(steps)
 check("start ping comes before the refresh", order.index("Healthcheck start") < order.index("Run daily price refresh"))
 check("concurrency group kept (two firings never overlap)", "group: daily-price-refresh" in wf)
@@ -270,11 +258,8 @@ check("concurrency group kept (two firings never overlap)", "group: daily-price-
 print("=== quarterly workflow: smoke tests stay silent ===")
 qwf = (REPO_ROOT / ".github/workflows/quarterly_refresh.yml").read_text()
 qsteps = {b.splitlines()[0].strip(): b for b in qwf.split("\n      - name: ")[1:]}
-check("quarterly 'Healthcheck start' never fires for a limit smoke test", "github.event.inputs.limit == ''" in qsteps.get("Healthcheck start", ""))
-qreport = report_job(qwf)
-check("quarterly report job never runs for a limit smoke test", "github.event.inputs.limit == ''" in qreport.split("\n    steps:")[0])
-check("quarterly report job uses the quarterly ping URL", "HEALTHCHECKS_QUARTERLY_URL" in qreport)
-check("a gate block is recorded for the report job", "echo publish_gate >> \"$DEALSCOPE_ABORT_FILE\"" in qwf)
+for n in ("Healthcheck start", "Healthcheck success", "Healthcheck failure"):
+    check(f"quarterly '{n}' never fires for a limit smoke test", "github.event.inputs.limit == ''" in qsteps.get(n, ""))
 check("quarterly runs monthly on the 16th (no Jan 1 slot any more)", "cron: '23 3 16 * *'" in qwf)
 
 print(f"\n{checks - failures}/{checks} checks passed")

@@ -9,7 +9,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / ".github" / "scripts"))
 spec = importlib.util.spec_from_file_location("watchdog", REPO_ROOT / ".github" / "scripts" / "watchdog.py")
 watchdog = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watchdog)
@@ -97,7 +96,7 @@ r = watchdog.assess(s, NOW)
 check("first failure -> rerun", [a["run_id"] for a in kinds(r, "rerun")] == [7], str(r))
 s["runs"]["daily"] = [run(7, 3, conclusion="failure", attempt=2)]
 r = watchdog.assess(s, NOW)
-check("failed twice -> no retry loop, noted but no issue (stale data is what gets reported)", kinds(r, "rerun") == [] and r["problems"] == [] and r["notes"], str(r))
+check("failed twice -> no retry loop, reported", kinds(r, "rerun") == [] and r["problems"], str(r))
 s["runs"]["daily"] = [run(7, 3, conclusion="failure", attempt=1), run(6, 27)]
 check("a failed run that a newer success follows is ignored",
       watchdog.assess({**s, "runs": {"daily": [run(9, 1), run(7, 3, conclusion="failure")], "quarterly": []}}, NOW)["actions"] == [])
@@ -108,29 +107,14 @@ r = watchdog.assess(s, NOW)
 check("inactivity-disabled workflow -> enable", [a["workflow"] for a in kinds(r, "enable")] == ["daily_price_refresh.yml"], str(r))
 s["workflows"]["daily_price_refresh.yml"] = "disabled_manually"
 r = watchdog.assess(s, NOW)
-check("manually disabled is respected and noted, no issue", kinds(r, "enable") == [] and r["problems"] == [] and r["notes"], str(r))
+check("manually disabled is respected but reported", kinds(r, "enable") == [] and r["problems"], str(r))
 
 print("=== Stuck frontend branches ===")
 s = healthy(); s["branches"] = [{"name": "price-sync/55", "age_hours": 1.0}]
 check("fresh branch is normal", watchdog.assess(s, NOW)["problems"] == [])
 s["branches"] = [{"name": "price-sync/55", "age_hours": 9.0}]
 r = watchdog.assess(s, NOW)
-check("branch stuck for 9h is noted, no issue", any("price-sync/55" in n for n in r["notes"]) and r["problems"] == [], str(r))
-
-print("=== Only what visitors would notice opens the issue ===")
-s = healthy(); s["meta"]["prices_as_of"] = "2026-10-02"; s["runs"]["daily"] = [run(1, 30)]   # Fri; Mon, Tue, Wed missing
-r = watchdog.assess(s, NOW)
-check("3 sessions behind -> dispatch, but no issue yet", kinds(r, "dispatch") and r["problems"] == [], str(r))
-s["meta"]["prices_as_of"] = "2026-10-01"                   # Thu; Fri, Mon, Tue, Wed missing
-r = watchdog.assess(s, NOW)
-check("4 sessions behind -> issue", any("4 trading sessions behind" in p for p in r["problems"]), str(r))
-s = healthy(); s["meta"]["fundamentals_as_of"] = "2026-08-08"   # 60 days before NOW
-r = watchdog.assess(s, NOW)
-check("fundamentals 60 days old -> dispatch, no issue", kinds(r, "dispatch") and r["problems"] == [], str(r))
-s["meta"]["fundamentals_as_of"] = "2026-08-07"                  # 61 days
-check("fundamentals 61 days old -> issue", watchdog.assess(s, NOW)["problems"], "")
-check("unreadable live dates -> issue (the site itself is wrong)",
-      watchdog.assess({**healthy(), "meta": None}, NOW)["problems"], "")
+check("branch stuck for 9h is reported", any("price-sync/55" in p for p in r["problems"]), str(r))
 
 print("=== Robustness ===")
 check("missing meta does not crash", "problems" in watchdog.assess({**healthy(), "meta": None}, NOW))
