@@ -59,7 +59,8 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.10'
+          # One exact version for every workflow and the tests: .python-version.
+          python-version-file: .python-version
 
       # Smoke tests (limit set) never ping healthchecks.io: they publish nothing.
       - name: Healthcheck start
@@ -70,7 +71,7 @@ jobs:
         run: python .github/scripts/healthcheck_ping.py start
 
       - name: Install dependencies
-        run: pip install pandas==2.2.2 pyarrow yfinance==1.5.1
+        run: pip install -r requirements-pipeline.txt
 
       - name: Resolve current live dataset path
         id: resolve
