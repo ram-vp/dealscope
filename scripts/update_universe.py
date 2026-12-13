@@ -4,17 +4,21 @@
      (< 1500 rows), change nothing and exit 0: NSE being down must never fail
      the quarterly run.
   2. Add: an EQ-series symbol on NSE that is neither in the live companies CSV
-     nor in data/removed_companies.csv gets a minimal row (symbol, name, and
-     isin if the CSV has that column; everything else blank). The quarterly
-     pull fills what Yahoo has; a company still missing what the site needs is
-     handled by the existing removal path.
+     nor in data/removed_companies.csv is a candidate. Candidates are taken in
+     symbol order and priced the same way as the daily refresh; only a
+     company Yahoo has a market cap for is added, with that market cap and
+     the last NSE session as market_cap_as_of (symbol, name, isin if the CSV
+     has that column; every other field blank for the quarterly pull to
+     fill). At most MAX_ADDS_PER_RUN are added per run; the rest, and any
+     company Yahoo could not price, wait for a later run. Adds never fail
+     the run.
   3. Delist: a live symbol missing from NSE's list is recorded in
      data/universe_missing.json (symbol -> first date it was missing). It is
      removed (moved to removed_companies.csv, reason "delisted from NSE") only
      when it was already missing on the previous run AND Yahoo has no price for
      it in the last 10 days. If it reappears, its entry is cleared.
-  4. Safety: if adds + removals > 5% of the universe, change nothing, print the
-     list and exit 1 so the run fails visibly.
+  4. Safety: if removals > 5% of the universe, change nothing, print the list
+     and exit 1 so the run fails visibly. (Adds are capped by step 2 instead.)
 
 A symbol renamed on NSE but kept under its old name here (yahoo_symbols
 aliases, e.g. ICICIPRULI -> ICICILIFE) counts as present, and its new NSE
@@ -51,7 +55,8 @@ NSE_HEADERS = {
     "Accept": "text/csv,*/*",
 }
 MIN_NSE_ROWS = 1500
-MAX_CHANGE_SHARE = 0.05
+MAX_REMOVAL_SHARE = 0.05
+MAX_ADDS_PER_RUN = 60
 PRICE_LOOKBACK_DAYS = 10
 DELIST_REASON = "delisted from NSE"
 
@@ -85,6 +90,22 @@ def has_recent_price(symbol):
         return True
 
 
+def price_session():
+    """The last completed NSE session, as the daily refresh stamps it."""
+    from refresh_daily_prices import last_trading_session
+
+    return last_trading_session()
+
+
+def price_new_company(symbol, session):
+    """Market cap for a new company, as the daily refresh prices it; None if Yahoo has none."""
+    from refresh_daily_prices import _ist_now, fetch_price_snapshot, is_positive_number, mid_session_close_date
+
+    market_cap, _price = fetch_price_snapshot(
+        symbol, session_close_on=mid_session_close_date(session, _ist_now()))
+    return market_cap if is_positive_number(market_cap) else None
+
+
 def read_csv(path):
     with open(path, newline="", encoding="utf-8") as fh:
         reader = csv.reader(fh)
@@ -114,6 +135,7 @@ def plan_changes(live_symbols, removed_symbols, nse_rows, missing, has_price, to
                 and not is_rights_entitlement(symbol)):
             adds.append({"symbol": symbol, "name": row.get("NAME OF COMPANY", ""),
                          "isin": row.get("ISIN NUMBER", "")})
+    adds.sort(key=lambda a: a["symbol"])
 
     new_missing, removals = {}, []
     for symbol in live_symbols:
@@ -129,7 +151,33 @@ def plan_changes(live_symbols, removed_symbols, nse_rows, missing, has_price, to
     return adds, removals, new_missing
 
 
-def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, today=None):
+def price_adds(candidates, price_new, get_session):
+    """Price candidates in symbol order until MAX_ADDS_PER_RUN have a market cap.
+
+    Returns (adds with market_cap and market_cap_as_of, symbols Yahoo could not price).
+    If the last NSE session can't be established, nothing is added this run.
+    """
+    if not candidates:
+        return [], []
+    try:
+        session = get_session()
+    except Exception as exc:
+        print(f"Could not establish the last NSE session ({str(exc)[:120]}); no companies added this run.")
+        return [], []
+    priced, unpriced = [], []
+    for a in candidates:
+        if len(priced) >= MAX_ADDS_PER_RUN:
+            break
+        market_cap = price_new(a["symbol"], session)
+        if market_cap is None:
+            unpriced.append(a["symbol"])
+        else:
+            priced.append({**a, "market_cap": market_cap, "market_cap_as_of": session})
+    return priced, unpriced
+
+
+def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, today=None,
+        price_new=None, get_session=None):
     today = today or date.today().isoformat()
     nse_rows = fetch_nse()
     if nse_rows is None or len(nse_rows) < MIN_NSE_ROWS:
@@ -146,24 +194,30 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
     live_symbols = [r[col["symbol"]] for r in rows]
     removed_symbols = {r[removed_header.index("symbol")] for r in removed_rows}
 
-    adds, removals, new_missing = plan_changes(
+    candidates, removals, new_missing = plan_changes(
         live_symbols, removed_symbols, nse_rows, missing, has_price, today)
 
     print(f"NSE rows: {len(nse_rows)} | universe: {len(rows)} | removed list: {len(removed_rows)}")
-    print(f"Add: {len(adds)} | remove (delisted): {len(removals)} | "
+    print(f"New on NSE: {len(candidates)} | remove (delisted): {len(removals)} | "
           f"missing from NSE, watching: {len(new_missing)}")
-    for a in adds:
-        print(f"  + {a['symbol']}  {a['name']}")
     for s in removals:
         print(f"  - {s}  (missing since {missing[s]}, no Yahoo price in {PRICE_LOOKBACK_DAYS} days)")
     for s, d in sorted(new_missing.items()):
         print(f"  ? {s}  missing from NSE since {d}")
 
-    limit = MAX_CHANGE_SHARE * len(rows)
-    if len(adds) + len(removals) > limit:
-        print(f"::error::Universe change too large: {len(adds)} adds + {len(removals)} removals "
-              f"> {MAX_CHANGE_SHARE:.0%} of {len(rows)} ({limit:.0f}). Nothing changed; check the list above.")
+    limit = MAX_REMOVAL_SHARE * len(rows)
+    if len(removals) > limit:
+        print(f"::error::Too many removals: {len(removals)} > {MAX_REMOVAL_SHARE:.0%} of {len(rows)} "
+              f"({limit:.0f}). Nothing changed; check the list above.")
         return 1
+
+    adds, unpriced = price_adds(candidates, price_new or price_new_company, get_session or price_session)
+    for a in adds:
+        print(f"  + {a['symbol']}  {a['name']}  (market cap {a['market_cap']:.4g}, {a['market_cap_as_of']})")
+    for s in unpriced:
+        print(f"  . {s}  no Yahoo market cap; not added, retried next run")
+    print(f"Add: {len(adds)} (max {MAX_ADDS_PER_RUN} per run) | no Yahoo price: {len(unpriced)} | "
+          f"waiting for later runs: {len(candidates) - len(adds)}")
 
     if dry_run:
         print("Dry run: nothing written.")
@@ -175,9 +229,9 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
         (gone if r[col["symbol"]] in removing else kept).append(r)
     for a in adds:
         new_row = [""] * len(header)
-        for field in ("symbol", "name", "isin"):
+        for field in ("symbol", "name", "isin", "market_cap", "market_cap_as_of"):
             if field in col:
-                new_row[col[field]] = a[field]
+                new_row[col[field]] = str(a[field])
         kept.append(new_row)
 
     for r in gone:

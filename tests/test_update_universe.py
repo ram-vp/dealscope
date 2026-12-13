@@ -31,7 +31,7 @@ def check(name, cond, detail=""):
 
 
 BASE = [f"CO{i:04d}" for i in range(1600)]
-LIVE_HEADER = "symbol,name,sector,revenue,market_cap"
+LIVE_HEADER = "symbol,name,sector,revenue,market_cap,market_cap_as_of"
 REMOVED_HEADER = "symbol,name,isin,reason,date_removed"
 
 
@@ -44,7 +44,7 @@ def nse(symbols, extra=()):
 def setup(live_extra=(), removed=(), state=None):
     tmp = Path(tempfile.mkdtemp())
     live = tmp / "live.csv"
-    lines = [LIVE_HEADER] + [f"{s},{s} Limited,Industrials,1000.5,2e9" for s in BASE + list(live_extra)]
+    lines = [LIVE_HEADER] + [f"{s},{s} Limited,Industrials,1000.5,2e9,2026-12-12" for s in BASE + list(live_extra)]
     live.write_text("\n".join(lines) + "\n")
     removed_csv = tmp / "removed.csv"
     removed_csv.write_text("\n".join([REMOVED_HEADER] + [f"{s},{s} Ltd,,old reason,2026-12-01" for s in removed]) + "\n")
@@ -58,16 +58,29 @@ def snapshot(*paths):
     return [p.read_text() if p.exists() else None for p in paths]
 
 
-def go(paths, nse_rows, priced=(), dry_run=False):
+SESSION = "2026-12-15"
+
+
+def no_session():
+    raise RuntimeError("Yahoo down")
+
+
+def go(paths, nse_rows, priced=(), dry_run=False, unpriced_new=(), get_session=lambda: SESSION):
     live, removed_csv, state_json = paths
-    asked = []
+    asked, priced_new = [], []
 
     def has_price(symbol):
         asked.append(symbol)
         return symbol in priced
 
+    def price_new(symbol, session):
+        priced_new.append(symbol)
+        return None if symbol in unpriced_new else 1e9
+
     rc = uu.run(live_csv=live, removed_csv=removed_csv, state_json=state_json,
-                fetch_nse=lambda: nse_rows, has_price=has_price, dry_run=dry_run, today="2026-12-16")
+                fetch_nse=lambda: nse_rows, has_price=has_price, dry_run=dry_run, today="2026-12-16",
+                price_new=price_new, get_session=get_session)
+    go.priced_new = priced_new
     return rc, asked
 
 
@@ -84,8 +97,9 @@ rc, _ = go(paths, rows)
 syms = live_symbols(paths[0])
 check("exit 0", rc == 0)
 check("NEWCO added", "NEWCO" in syms)
-check("added row is minimal: symbol and name, rest blank",
-      paths[0].read_text().splitlines()[-1] == "NEWCO,NEWCO Limited,,,")
+check("added row: symbol, name, market cap and its session date; rest blank",
+      paths[0].read_text().splitlines()[-1] == f"NEWCO,NEWCO Limited,,,1000000000.0,{SESSION}",
+      paths[0].read_text().splitlines()[-1])
 check("removed-list symbol not re-added", "OLDGONE" not in syms)
 check("BE series not added", "BESERIES" not in syms)
 check("rights entitlement not added", "NEWCO-RE" not in syms)
@@ -132,15 +146,48 @@ check("BACK kept", "BACK" in live_symbols(paths[0]))
 check("entry cleared", json.loads(paths[2].read_text()) == {})
 check("Yahoo not asked", asked == [])
 
-print("=== More than 5% change aborts ===")
-paths = setup(live_extra=["GONE"], state={"GONE": "2026-11-16"})
-before = snapshot(*paths)
-rc, _ = go(paths, nse(BASE + [f"NEW{i:03d}" for i in range(90)]))
-check("exit non-zero", rc != 0)
-check("nothing written", snapshot(*paths) == before)
+print("=== Adds are capped per run and never fail it ===")
 paths = setup()
-rc, _ = go(paths, nse(BASE + [f"NEW{i:03d}" for i in range(80)]))
-check("exactly 5% (80 of 1600) is allowed", rc == 0 and len(live_symbols(paths[0])) == 1680)
+new = [f"NEW{i:03d}" for i in range(61)]
+rc, _ = go(paths, nse(BASE + list(reversed(new))))
+syms = live_symbols(paths[0])
+check("61 new: exit 0", rc == 0)
+check("61 new: 60 added", len(syms) == 1660, str(len(syms)))
+check("added in symbol order; the last one waits", syms[1600:] == new[:60] and "NEW060" not in syms)
+check("pricing stops once 60 are priced", go.priced_new == new[:60])
+paths = setup()
+rc, _ = go(paths, nse(BASE + [f"NEW{i:03d}" for i in range(243)]))
+check("243 new (the real backlog): exit 0, 60 added", rc == 0 and len(live_symbols(paths[0])) == 1660)
+
+print("=== A new company Yahoo can't price is not added ===")
+paths = setup()
+rc, _ = go(paths, nse(BASE + new), unpriced_new={"NEW000", "NEW005"})
+syms = live_symbols(paths[0])
+check("exit 0", rc == 0)
+check("unpriced ones not added", "NEW000" not in syms and "NEW005" not in syms)
+check("next priced ones fill the 60", len(syms) == 1659 and syms[-1] == "NEW060", str(len(syms)))
+check("no added row has a blank market cap or date",
+      all(line.split(",")[4] and line.split(",")[5] for line in paths[0].read_text().splitlines()[1:]))
+
+print("=== No NSE session date = nothing added, run still passes ===")
+paths = setup(live_extra=["GONE"], state={"GONE": "2026-11-16"})
+rc, _ = go(paths, nse(BASE + ["NEWCO"]), get_session=no_session)
+syms = live_symbols(paths[0])
+check("exit 0", rc == 0)
+check("NEWCO not added", "NEWCO" not in syms)
+check("removal still applied", "GONE" not in syms)
+
+print("=== More than 5% removals aborts ===")
+gone = [f"GONE{i:03d}" for i in range(90)]
+paths = setup(live_extra=gone, state={s: "2026-11-16" for s in gone})
+before = snapshot(*paths)
+rc, _ = go(paths, nse(BASE + ["NEWCO"]))
+check("90 of 1690 removals: exit non-zero", rc != 0)
+check("nothing written (no adds either)", snapshot(*paths) == before)
+gone = gone[:84]
+paths = setup(live_extra=gone, state={s: "2026-11-16" for s in gone})
+rc, _ = go(paths, nse(BASE))
+check("84 of 1684 (under 5%) is allowed", rc == 0 and len(live_symbols(paths[0])) == 1600)
 
 print("=== NSE down = no change ===")
 for label, rows in (("download failed", None), ("short list (< 1500 rows)", nse(BASE[:1000]))):
@@ -164,6 +211,8 @@ check("step runs the script", "scripts/update_universe.py" in wf)
 check("runs before the fundamentals pull",
       wf.index("scripts/update_universe.py") < wf.index("python refresh_quarterly_fundamentals.py"))
 check("manual dry_run input defaults to true", "dry_run:" in wf and "default: 'true'" in wf)
+check("no continue-on-error; failure is carried by an output and failed at the end",
+      "continue-on-error" not in wf and "steps.universe.outputs.failed == 'true'" in wf)
 check("removed list and state are committed with the promotion",
       "data/removed_companies.csv" in wf and "data/universe_missing.json" in wf)
 

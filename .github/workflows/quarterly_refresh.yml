@@ -79,22 +79,27 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-pipeline.txt
 
-      # Adds new NSE companies and removes delisted ones (scripts/update_universe.py).
-      # NSE unreachable = no change, exit 0. A change above 5% of the universe
-      # exits 1: the pull still runs on the unchanged list, and the run is failed
-      # at the end so the list gets looked at. Limited test runs only report.
+      # Adds new NSE companies (priced, at most 60 per run) and removes delisted
+      # ones (scripts/update_universe.py). Adds never fail the run. NSE
+      # unreachable = no change, exit 0. Removals above 5% of the universe (or a
+      # crash) exit non-zero: the pull still runs on the unchanged list, and the
+      # run is failed at the end so the list gets looked at. Limited test runs
+      # only report.
       - name: Update company list from NSE
         id: universe
         if: ${{ env.GIVEN_SNAPSHOT == '' }}
-        continue-on-error: true
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'false' }}
         run: |
+          set +e
           if [[ "$DRY_RUN" == "true" || -n "$LIMIT" ]]; then
             python scripts/update_universe.py --dry-run
           else
             python scripts/update_universe.py
           fi
+          rc=$?
+          set -e
+          echo "failed=$([[ $rc -ne 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Resolve current live dataset path
         id: resolve
@@ -271,9 +276,9 @@ jobs:
           exit 1
 
       - name: Fail the run if the company-list update failed
-        if: steps.universe.outcome == 'failure'
+        if: steps.universe.outputs.failed == 'true'
         run: |
-          echo "::error::Company-list update did not apply (too many changes or an error). The data refresh ran on the unchanged list; see the 'Update company list from NSE' step."
+          echo "::error::Company-list update did not apply (too many removals or an error). The data refresh ran on the unchanged list; see the 'Update company list from NSE' step."
           exit 1
 
       - name: Healthcheck success
