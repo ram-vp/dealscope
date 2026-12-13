@@ -9,6 +9,11 @@ site's prices from 2026-10-05 back to 2026-10-02.
 
 Exit 0 = safe, 1 = would regress (reasons printed). A missing current file is
 treated as the first release.
+
+The universe may shrink by up to 5% in one release: companies with broken or
+incomplete data are removed on purpose and listed in
+data/removed_companies.csv (14 Dec 2026). A bigger drop, like the 20-company
+smoke test, still blocks.
 """
 
 from __future__ import annotations
@@ -17,11 +22,6 @@ import json
 import sys
 from pathlib import Path
 
-# Companies now leave the site on purpose: stale after 30 days without a
-# market cap, delisted after two universe checks off the exchange list.
-# The universe brake stops any run that would change more than 5% at once
-# (src/data/universe.py), so this guard allows the same 5% and still blocks
-# a broken export (the 2026-10-06 smoke test published 20 companies).
 MAX_UNIVERSE_SHRINK = 0.05
 
 
