@@ -20,7 +20,7 @@ Companies whose classification is ambiguous are flagged via REVIEW_INDUSTRIES
 (kept in their default bucket until a human review moves them).
 
 The legacy 6-bucket `ey_bucket` remains in place for deals-comps matching
-until deals_full_v2.csv is remapped (see docs/IMPLEMENTATION_PLAN.md).
+until deals_full_v2.csv is remapped.
 """
 
 # Bump whenever bucket definitions or overrides change in a way that alters
