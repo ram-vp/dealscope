@@ -63,8 +63,7 @@ REQUEST_TIMEOUT = 10  # seconds -- Part 2d: every new external HTTP call gets a 
 # A self-identifying bot UA ("DealScope/1.0 ...") was tried first and
 # reliably hung/timed out against NSE's archive host -- switched to the same
 # realistic browser UA this project's other NSE-facing pull scripts already
-# use successfully (see archive/data_pipeline_scripts/enrich_v2.py's
-# HEADERS), which fetches normally. Confirmed empirically, not guessed.
+# used successfully, which fetches normally. Confirmed empirically, not guessed.
 USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
               "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36")
 
@@ -73,8 +72,8 @@ USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
 # went from all succeeding in <1s to a full connection hang on retry a
 # minute later. A small pause between each feed request keeps this module
 # well under whatever burst threshold triggers that. This is why
-# fetch_all_nse_filings() is aggressively cached at the call site (app.py)
-# rather than re-fetched per page view -- both the pacing and the cache
+# fetch_all_nse_filings() is called once per news refresh
+# rather than per company -- both the pacing and the cache
 # exist because of the same real, observed constraint.
 INTER_FEED_DELAY = 0.5  # seconds
 

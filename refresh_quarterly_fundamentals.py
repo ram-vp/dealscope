@@ -35,9 +35,8 @@ import yfinance as yf
 
 REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "archive" / "data_pipeline_scripts"))
 
-from enrich_v2 import fetch_roce  # noqa: E402 — established ROCE formula, not reimplemented
+from src.data.enrich_v2 import fetch_roce  # noqa: E402 — established ROCE formula, not reimplemented
 from src.data.paths import companies_csv_path  # noqa: E402
 from src.data.yahoo_symbols import yahoo_symbol  # noqa: E402
 

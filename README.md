@@ -1,6 +1,6 @@
 # DealScope
 
-Indian M&A target screener and peer valuation engine: about 2,380 NSE-listed companies, scored against sector peers, with indicative valuation ranges.
+Indian M&A target screener and peer valuation engine: about 2,260 NSE-listed companies, scored against sector peers, with indicative valuation ranges.
 
 This repo is the data side. It pulls prices and fundamentals, checks them, and publishes static JSON to the website.
 
@@ -32,7 +32,3 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-pipeline.txt
 python tests/run_all.py
 ```
-
-## Retired: the Streamlit app
-
-`app.py` was the first version of DealScope (Streamlit, hosted on Render). That host is gone and the website above replaced it. The file stays only because `scripts/batch_generate_rationale.py`, the manual tool that wrote the AI company profiles, reuses its prompt and model-provider code; `requirements.txt` is for that tool. Nothing in the automated pipeline uses either.

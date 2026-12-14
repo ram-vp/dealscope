@@ -5,6 +5,7 @@
 *_api_key*
 *apikey*
 
+# old Streamlit app's key file; kept ignored in case a local copy survives
 .streamlit/secrets.toml
 *.pem
 *.key
@@ -21,14 +22,12 @@ __pycache__/
 # claude code local settings + launch config (machine-specific paths)
 .claude/
 
-# streamlit / local runtime logs
+# local runtime logs
 *.log
-streamlit.log
 
 # source PDFs and OCR/extraction scratch (kept local only)
 *.pdf
 *.txt
-!requirements.txt
 !requirements-pipeline.txt
 sources/
 _tmp_ocr/
@@ -53,25 +52,19 @@ fix_currency_progress.log
 EQUITY_L.csv
 
 # one-time data-collection scripts (kept local only)
-# enrich_v2.py removed from this list 2026-07-20: no longer a one-time script --
-# archive/data_pipeline_scripts/backfill_core_fields_2026-07.py now imports
-# fetch_roce()/fetch_pledge() from it as an ongoing dependency, so it needs to
-# be in version control for that script to be runnable by anyone but the
-# machine that happened to have it on local disk already.
 merge_build.py
 pull_remaining.py
 reclassify_deals_v2.py
 pull_net_income.py
 fix_net_income_currency.py
 
-# redundant / unrelated / superseded local-only material (root copies only --
-# the historical copy under archive/old_planning_docs/ is intentionally kept)
+# redundant / unrelated / superseded local-only material
 files.zip
 knowledge-base:/
 /RESEARCH_SUMMARY.md
 /sector_context.md
 
-# design reference mockups (not part of the shipped single-file app)
+# design reference mockups
 MA Screener - Design Options.dc.html
 DealScope - Final Design.dc.html
 
@@ -81,11 +74,10 @@ SHIP_LIKE_A_PRO_CHECKLIST.md
 
 # .rationale_cache.json is deliberately NOT ignored (changed 2026-07-20).
 #
-# It was ignored as "runtime-generated, regenerates on first request per
-# company" -- true for the original click-through-the-Streamlit-app flow, but
-# it silently broke the frontend: export_for_frontend.py reads this cache to
-# populate each company's rationale in companies.json, and CI checkouts never
-# had the file. So every daily_price_refresh.yml run regenerated companies.json
+# It was once ignored as a runtime cache, which silently broke the frontend:
+# export_for_frontend.py reads this cache to populate each company's rationale
+# in companies.json, and CI checkouts never had the file. So every
+# daily_price_refresh.yml run regenerated companies.json
 # with rationale=null for all 2,046 companies and pushed that to the live site,
 # wiping every rationale that had been generated. Confirmed by diffing the
 # workflow-pushed companies.json against a local export: 32 rationales present
@@ -98,4 +90,3 @@ SHIP_LIKE_A_PRO_CHECKLIST.md
 # concurrency-safety sentinels for .rationale_cache.json (2026-07-22) --
 # machine/run-local, never meant to be committed.
 .rationale_cache.json.lock
-.batch_generate_rationale.pid

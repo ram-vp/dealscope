@@ -55,11 +55,8 @@ def load_companies(path=None):
         for sector, industry in zip(df["sector"], df["industry"])
     ]
 
-    # 13-sector v2 taxonomy (sector_taxonomy_v2.py) -- app.py's live peer
-    # grouping since the 2026-07-18 redesign. classify_sector_v2() existed but
-    # was never actually wired into load_companies(), so app.py's
-    # `df.groupby("sector_v2")` calls (load_universe(), get_ai_rationale(),
-    # the sector filter/UI) raised KeyError: 'sector_v2' on this checkout.
+    # 13-sector v2 taxonomy (sector_taxonomy_v2.py) -- the live peer grouping
+    # since the 2026-07-18 redesign; scoring groups by sector_v2.
     # ey_bucket is left untouched -- still the deals-comps peer key per
     # sector_taxonomy_v2.py's own module docstring.
     df["sector_v2"] = [

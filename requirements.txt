@@ -1,9 +1,0 @@
-# 1.54 capped pillow below 13, which carries 42 advisories.
-streamlit==1.67.0
-pillow==13.0.0
-pandas==2.2.2
-python-dotenv==1.2.2
-google-genai==1.47.0
-groq==1.0.0
-cerebras-cloud-sdk==1.67.0
-requests==2.34.2

@@ -33,7 +33,10 @@ refresh -> sanitize -> publish gate -> push branch to frontend
    still has a critical flag, or is older than the live data. Result:
    `data/quality_reports/gate_<snapshot>.md`.
 3. **Release guard** (`src/data/release_guard.py`). A publish may never move
-   `prices_as_of` or `fundamentals_as_of` backwards or shrink the universe.
+   `prices_as_of` or `fundamentals_as_of` backwards or shrink the universe by
+   more than 5%. Companies dropped on purpose are listed in
+   `data/removed_companies.csv` (symbol, name, ISIN, reason, date); a
+   quarterly promotion never brings them back.
 4. **Frontend validator** (`dealscope-frontend/scripts/validate_data.py`).
    Separate code, same idea: shape, duplicates, impossible values, coverage,
    never roll back.
@@ -120,8 +123,9 @@ What the daily job does about it:
   (before this, run 48714820471 published Friday 11 Dec intraday caps as
   "Prices as of 10 Dec").
 
-The only fully reliable trigger is an external one (cron-job.org or similar
-calling `workflow_dispatch`); it needs a token, so it is a manual step.
+The reliable trigger is external: since 13 Dec 2026 cron-job.org calls
+`workflow_dispatch` at 11:40 and 13:10 UTC (17:10 and 18:40 IST) on weekdays
+with a fine-grained token that expires 12 Dec 2027 (see `MAINTENANCE.md`).
 
 ## Monitoring
 
@@ -136,24 +140,24 @@ not mark the check up). A failed run also opens a
 GitHub issue so it cannot hide behind `|| true`. Auto-merge no longer
 swallows errors either.
 
-As of 13 Dec 2026 only `HEALTHCHECKS_DAILY_URL` is set (since 16 Oct 2026);
-`HEALTHCHECKS_QUARTERLY_URL` is not. Without it, quarterly success/failure
-still shows in the Actions job summary and as a GitHub issue on failure.
-The ping step does not fake a green healthchecks.io check.
+Both are set (the quarterly one since 13 Dec 2026). If a URL is missing the
+ping step skips it rather than faking a green check; success/failure still
+shows in the Actions job summary and as a GitHub issue on failure.
 
 ## Credentials (frontend publish)
 
 Never put a token in a clone URL. Never force-push.
 
-Preferred: a GitHub App with a short-lived installation token.
+Preferred: a GitHub App with a short-lived installation token. (The frontend's own
+merge step already uses a separate App, the DealScope merge bot.)
 
 1. [Create a GitHub App](https://github.com/settings/apps/new) named
-   `DealScope data bot` on the RAM-cybe account.
-2. Homepage URL: `https://github.com/RAM-cybe/dealscope`. Uncheck webhook.
+   `DealScope data bot` on the ram-vp account.
+2. Homepage URL: `https://github.com/ram-vp/dealscope`. Uncheck webhook.
 3. Repository permissions: **Contents: Read and write**. Nothing else.
-4. Install it on `RAM-cybe/dealscope-frontend` only.
+4. Install it on `ram-vp/dealscope-frontend` only.
 5. Generate a private key.
-6. On `RAM-cybe/dealscope`:
+6. On `ram-vp/dealscope`:
    - variable `DEALSCOPE_APP_ID` = the App ID (number)
    - secret `DEALSCOPE_APP_PRIVATE_KEY` = the PEM contents
 
