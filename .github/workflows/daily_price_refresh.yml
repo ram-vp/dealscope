@@ -110,6 +110,9 @@ jobs:
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           LIMIT: ${{ github.event.inputs.limit }}
+          # Companies removed (or a removal blocked) are written here for the
+          # "Alert on removed companies" step below.
+          DEALSCOPE_ALERT_FILE: ${{ runner.temp }}/dealscope_alert.md
         run: python refresh_daily_prices.py "$LIMIT"
 
       - name: Regenerate frontend data from this refresh
@@ -196,6 +199,7 @@ jobs:
           add-paths: |
             data/enriched/*
             data/frontend/*
+            data/removed_companies.csv
           draft: false
 
       - name: Auto-merge (low risk, price data only)
@@ -203,6 +207,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/merge_pr_retry.sh "${{ steps.cpr.outputs.pull-request-number }}"
+
+      # Quiet on a normal run: only opens an issue when the refresh removed
+      # companies or blocked a removal (healthcheck_ping.py notice).
+      - name: Alert on removed companies
+        if: ${{ success() && github.event.inputs.limit == '' }}
+        env:
+          DEALSCOPE_ALERT_FILE: ${{ runner.temp }}/dealscope_alert.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python .github/scripts/healthcheck_ping.py notice
 
       # A skipped run still reports success: the live data is current.
       - name: Healthcheck success

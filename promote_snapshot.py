@@ -115,6 +115,10 @@ def main():
     load_companies(snapshot_path)
 
     snapshot = pd.read_csv(snapshot_path)
+    # A snapshot pulled before the daily refresh removed a company must not
+    # bring it back (data/removed_companies.csv).
+    removed = set(pd.read_csv(REPO_ROOT / "data" / "removed_companies.csv", usecols=["symbol"])["symbol"])
+    snapshot = snapshot[~snapshot["symbol"].isin(removed)].reset_index(drop=True)
     live = pd.read_csv(companies_csv_path())
     stamp = snapshot_path.stem.replace("dealscope_", "")
     merged, repairs, gate = prepare_candidate(snapshot, live)
