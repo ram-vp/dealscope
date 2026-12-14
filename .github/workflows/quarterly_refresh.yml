@@ -95,7 +95,7 @@ jobs:
           if [[ "$DRY_RUN" == "true" || -n "$LIMIT" ]]; then
             python scripts/update_universe.py --dry-run
           else
-            python scripts/update_universe.py
+            python scripts/update_universe.py --added-file "$RUNNER_TEMP/universe_added.txt"
           fi
           rc=$?
           set -e
@@ -117,6 +117,8 @@ jobs:
           DEALSCOPE_INPUT_FILE: ${{ steps.resolve.outputs.path }}
           DEALSCOPE_OUTPUT_DIR: data/snapshots
           DEALSCOPE_LIMIT: ${{ env.LIMIT }}
+          # New companies the pull could not fill are dropped before the export.
+          DEALSCOPE_ADDED_FILE: ${{ runner.temp }}/universe_added.txt
         run: python refresh_quarterly_fundamentals.py
 
       - name: Identify the snapshot to promote

@@ -70,7 +70,7 @@ YAHOO_LABELS = ("Industrials", "Specialty Industrial Machinery")
 
 
 def go(paths, nse_rows, priced=(), dry_run=False, unpriced_new=(), get_session=lambda: SESSION,
-       labels=None):
+       labels=None, added_file=None):
     """labels: symbol -> fake Yahoo (sector, industry); default YAHOO_LABELS for all."""
     live, removed_csv, state_json = paths
     asked, priced_new = [], []
@@ -88,7 +88,8 @@ def go(paths, nse_rows, priced=(), dry_run=False, unpriced_new=(), get_session=l
 
     rc = uu.run(live_csv=live, removed_csv=removed_csv, state_json=state_json,
                 fetch_nse=lambda: nse_rows, has_price=has_price, dry_run=dry_run, today="2026-12-16",
-                price_new=price_new, get_session=get_session, get_sector=get_sector)
+                price_new=price_new, get_session=get_session, get_sector=get_sector,
+                added_file=added_file)
     go.priced_new = priced_new
     return rc, asked
 
@@ -102,10 +103,12 @@ paths = setup(removed=["OLDGONE"])
 before_rows = paths[0].read_text().splitlines()
 rows = nse(BASE + ["NEWCO", "OLDGONE", "NEWCO-RE"], extra=[
     {"SYMBOL": "BESERIES", "NAME OF COMPANY": "Be Ltd", "SERIES": "BE", "ISIN NUMBER": "INE111111111"}])
-rc, _ = go(paths, rows)
+added_file = paths[0].parent / "added.txt"
+rc, _ = go(paths, rows, added_file=added_file)
 syms = live_symbols(paths[0])
 check("exit 0", rc == 0)
 check("NEWCO added", "NEWCO" in syms)
+check("added symbols written for the quarterly pull", added_file.read_text() == "NEWCO\n")
 check("added row: symbol, name, sector, industry, market cap, its session date, status ok; rest blank",
       paths[0].read_text().splitlines()[-1]
       == f"NEWCO,NEWCO Limited,Industrials,Specialty Industrial Machinery,,1000000000.0,{SESSION},ok",

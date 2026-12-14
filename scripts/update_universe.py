@@ -187,7 +187,7 @@ def price_adds(candidates, price_new, get_session, get_sector=lookup_sector):
 
 
 def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, today=None,
-        price_new=None, get_session=None, get_sector=lookup_sector):
+        price_new=None, get_session=None, get_sector=lookup_sector, added_file=None):
     today = today or date.today().isoformat()
     nse_rows = fetch_nse()
     if nse_rows is None or len(nse_rows) < MIN_NSE_ROWS:
@@ -261,6 +261,9 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
         write_csv(removed_csv, removed_header, removed_rows)
     if new_missing != missing:
         Path(state_json).write_text(json.dumps(dict(sorted(new_missing.items())), indent=2) + "\n")
+    if added_file:
+        # The quarterly pull drops any of these it could not fill (refresh_quarterly_fundamentals.py).
+        Path(added_file).write_text("".join(f"{a['symbol']}\n" for a in adds))
     print(f"Written: {len(adds)} added, {len(removals)} removed.")
     return 0
 
@@ -268,9 +271,11 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print what would change; write nothing")
+    parser.add_argument("--added-file", help="write the symbols added this run here, one per line")
     args = parser.parse_args(argv)
     return run(live_csv=companies_csv_path(), removed_csv=REMOVED_CSV, state_json=STATE_JSON,
-               fetch_nse=fetch_nse_list, has_price=has_recent_price, dry_run=args.dry_run)
+               fetch_nse=fetch_nse_list, has_price=has_recent_price, dry_run=args.dry_run,
+               added_file=args.added_file)
 
 
 if __name__ == "__main__":

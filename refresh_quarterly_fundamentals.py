@@ -20,6 +20,10 @@ Env vars (set by quarterly_refresh.yml):
     DEALSCOPE_INPUT_FILE   live base CSV to merge into
     DEALSCOPE_OUTPUT_DIR   where to write the dated snapshot
     DEALSCOPE_LIMIT        test-only: first N symbols
+    DEALSCOPE_ADDED_FILE   symbols scripts/update_universe.py added this run;
+                           any of them still without as_of_date after the pull
+                           is dropped (the export refuses a row without one)
+                           and waits for the updater's next run
 """
 
 from __future__ import annotations
@@ -206,6 +210,21 @@ def is_landed(fields):
     return "as_of_date" in fields
 
 
+def read_added(path):
+    """Symbols the universe updater added this run (empty if no file)."""
+    if not path or not Path(path).exists():
+        return []
+    return [s.strip() for s in Path(path).read_text().splitlines() if s.strip()]
+
+
+def drop_unfilled_adds(frame, added):
+    """Drop rows added this run that still have no as_of_date. Pre-existing rows are never touched."""
+    if not added or "as_of_date" not in frame.columns:
+        return frame, []
+    unfilled = frame["symbol"].isin(added) & frame["as_of_date"].isna()
+    return frame[~unfilled].reset_index(drop=True), frame.loc[unfilled, "symbol"].tolist()
+
+
 def pull_is_broken(failed, attempted):
     return attempted <= 0 or failed / attempted > FAILURE_RATE_LIMIT
 
@@ -221,6 +240,10 @@ def main():
         symbols = symbols[: int(limit)]
         print(f"DEALSCOPE_LIMIT={limit} — refreshing first {len(symbols)} of {len(df)} "
               f"(output still has all {len(df)} rows)")
+    # Companies added this run sit at the end of the CSV; a limit must never skip them.
+    added = read_added(os.environ.get("DEALSCOPE_ADDED_FILE"))
+    live = set(df["symbol"])
+    symbols += [s for s in added if s in live and s not in symbols]
 
     merged = df.copy()
     updated, failed = 0, 0
@@ -251,6 +274,10 @@ def main():
         print(f"::error::Fundamentals pull is broken: {failed}/{attempted} tickers returned nothing "
               f"(limit {FAILURE_RATE_LIMIT:.0%}). Nothing will be promoted.")
         sys.exit(1)
+
+    merged, dropped = drop_unfilled_adds(merged, added)
+    print(f"New companies: {len(added)} added this run, {len(dropped)} dropped with no fundamentals "
+          f"(they wait for the next run){': ' + ', '.join(dropped) if dropped else ''}")
 
     merged.to_csv(OUTPUT_CSV, index=False)
     print(f"\nDone: {updated} updated, {failed} failed of {len(symbols)} attempted; "
