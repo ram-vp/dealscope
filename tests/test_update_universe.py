@@ -15,6 +15,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import update_universe as uu  # noqa: E402
+from src.data.sector_lookup import lookup_sector  # noqa: E402
 
 failures = 0
 checks = 0
@@ -31,7 +32,7 @@ def check(name, cond, detail=""):
 
 
 BASE = [f"CO{i:04d}" for i in range(1600)]
-LIVE_HEADER = "symbol,name,sector,revenue,market_cap,market_cap_as_of"
+LIVE_HEADER = "symbol,name,sector,industry,revenue,market_cap,market_cap_as_of,status"
 REMOVED_HEADER = "symbol,name,isin,reason,date_removed"
 
 
@@ -44,7 +45,7 @@ def nse(symbols, extra=()):
 def setup(live_extra=(), removed=(), state=None):
     tmp = Path(tempfile.mkdtemp())
     live = tmp / "live.csv"
-    lines = [LIVE_HEADER] + [f"{s},{s} Limited,Industrials,1000.5,2e9,2026-12-12" for s in BASE + list(live_extra)]
+    lines = [LIVE_HEADER] + [f"{s},{s} Limited,Industrials,Auto Parts,1000.5,2e9,2026-12-12,ok" for s in BASE + list(live_extra)]
     live.write_text("\n".join(lines) + "\n")
     removed_csv = tmp / "removed.csv"
     removed_csv.write_text("\n".join([REMOVED_HEADER] + [f"{s},{s} Ltd,,old reason,2026-12-01" for s in removed]) + "\n")
@@ -65,7 +66,12 @@ def no_session():
     raise RuntimeError("Yahoo down")
 
 
-def go(paths, nse_rows, priced=(), dry_run=False, unpriced_new=(), get_session=lambda: SESSION):
+YAHOO_LABELS = ("Industrials", "Specialty Industrial Machinery")
+
+
+def go(paths, nse_rows, priced=(), dry_run=False, unpriced_new=(), get_session=lambda: SESSION,
+       labels=None):
+    """labels: symbol -> fake Yahoo (sector, industry); default YAHOO_LABELS for all."""
     live, removed_csv, state_json = paths
     asked, priced_new = [], []
 
@@ -77,9 +83,12 @@ def go(paths, nse_rows, priced=(), dry_run=False, unpriced_new=(), get_session=l
         priced_new.append(symbol)
         return None if symbol in unpriced_new else 1e9
 
+    def get_sector(symbol):
+        return lookup_sector(symbol, fetch_labels=lambda s: (labels or {}).get(s, YAHOO_LABELS))
+
     rc = uu.run(live_csv=live, removed_csv=removed_csv, state_json=state_json,
                 fetch_nse=lambda: nse_rows, has_price=has_price, dry_run=dry_run, today="2026-12-16",
-                price_new=price_new, get_session=get_session)
+                price_new=price_new, get_session=get_session, get_sector=get_sector)
     go.priced_new = priced_new
     return rc, asked
 
@@ -97,8 +106,9 @@ rc, _ = go(paths, rows)
 syms = live_symbols(paths[0])
 check("exit 0", rc == 0)
 check("NEWCO added", "NEWCO" in syms)
-check("added row: symbol, name, market cap and its session date; rest blank",
-      paths[0].read_text().splitlines()[-1] == f"NEWCO,NEWCO Limited,,,1000000000.0,{SESSION}",
+check("added row: symbol, name, sector, industry, market cap, its session date, status ok; rest blank",
+      paths[0].read_text().splitlines()[-1]
+      == f"NEWCO,NEWCO Limited,Industrials,Specialty Industrial Machinery,,1000000000.0,{SESSION},ok",
       paths[0].read_text().splitlines()[-1])
 check("removed-list symbol not re-added", "OLDGONE" not in syms)
 check("BE series not added", "BESERIES" not in syms)
@@ -167,7 +177,21 @@ check("exit 0", rc == 0)
 check("unpriced ones not added", "NEW000" not in syms and "NEW005" not in syms)
 check("next priced ones fill the 60", len(syms) == 1659 and syms[-1] == "NEW060", str(len(syms)))
 check("no added row has a blank market cap or date",
-      all(line.split(",")[4] and line.split(",")[5] for line in paths[0].read_text().splitlines()[1:]))
+      all(line.split(",")[5] and line.split(",")[6] for line in paths[0].read_text().splitlines()[1:]))
+
+print("=== A new company with no mappable Yahoo sector is not added ===")
+paths = setup()
+rc, _ = go(paths, nse(BASE + [f"NEW{i:03d}" for i in range(70)]), labels={
+    "NEW001": (None, None),                      # Yahoo has no sector
+    "NEW002": ("Industrials", "Made Up Industry"),  # sector present, industry unmapped
+})
+syms = live_symbols(paths[0])
+check("exit 0", rc == 0)
+check("no-sector and unmapped not added", "NEW001" not in syms and "NEW002" not in syms)
+check("next classified ones fill the 60", len(syms) == 1660 and syms[-1] == "NEW061", str(len(syms)))
+check("every added row has sector, industry and status ok",
+      all(line.split(",")[2] and line.split(",")[3] and line.split(",")[7] == "ok"
+          for line in paths[0].read_text().splitlines()[1601:]))
 
 print("=== No NSE session date = nothing added, run still passes ===")
 paths = setup(live_extra=["GONE"], state={"GONE": "2026-11-16"})

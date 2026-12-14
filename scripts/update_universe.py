@@ -6,12 +6,14 @@
   2. Add: an EQ-series symbol on NSE that is neither in the live companies CSV
      nor in data/removed_companies.csv is a candidate. Candidates are taken in
      symbol order and priced the same way as the daily refresh; only a
-     company Yahoo has a market cap for is added, with that market cap and
-     the last NSE session as market_cap_as_of (symbol, name, isin if the CSV
-     has that column; every other field blank for the quarterly pull to
-     fill). At most MAX_ADDS_PER_RUN are added per run; the rest, and any
-     company Yahoo could not price, wait for a later run. Adds never fail
-     the run.
+     company Yahoo has a market cap for AND whose Yahoo industry maps to a
+     site sector (src/data/sector_lookup.py) is added, with that market cap,
+     the last NSE session as market_cap_as_of, sector, industry and
+     status "ok" (symbol, name, isin if the CSV has that column; every other
+     field blank for the quarterly pull to fill). Without sector/industry/
+     status the export would drop the row. At most MAX_ADDS_PER_RUN are
+     added per run; the rest, and any company Yahoo could not price or
+     classify, wait for a later run. Adds never fail the run.
   3. Delist: a live symbol missing from NSE's list is recorded in
      data/universe_missing.json (symbol -> first date it was missing). It is
      removed (moved to removed_companies.csv, reason "delisted from NSE") only
@@ -45,6 +47,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from src.data.paths import PROJECT_ROOT, companies_csv_path  # noqa: E402
+from src.data.sector_lookup import lookup_sector  # noqa: E402
 from src.data.yahoo_symbols import YAHOO_SYMBOL_ALIASES, is_rights_entitlement, yahoo_symbol  # noqa: E402
 
 NSE_URL = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
@@ -151,33 +154,40 @@ def plan_changes(live_symbols, removed_symbols, nse_rows, missing, has_price, to
     return adds, removals, new_missing
 
 
-def price_adds(candidates, price_new, get_session):
-    """Price candidates in symbol order until MAX_ADDS_PER_RUN have a market cap.
+def price_adds(candidates, price_new, get_session, get_sector=lookup_sector):
+    """Price and classify candidates in symbol order until MAX_ADDS_PER_RUN are ready.
 
-    Returns (adds with market_cap and market_cap_as_of, symbols Yahoo could not price).
+    Returns (adds with market_cap, market_cap_as_of, sector, industry and status,
+    symbols Yahoo could not price, symbols priced but with no mappable sector).
     If the last NSE session can't be established, nothing is added this run.
     """
     if not candidates:
-        return [], []
+        return [], [], []
     try:
         session = get_session()
     except Exception as exc:
         print(f"Could not establish the last NSE session ({str(exc)[:120]}); no companies added this run.")
-        return [], []
-    priced, unpriced = [], []
+        return [], [], []
+    ready, unpriced, unclassified = [], [], []
     for a in candidates:
-        if len(priced) >= MAX_ADDS_PER_RUN:
+        if len(ready) >= MAX_ADDS_PER_RUN:
             break
         market_cap = price_new(a["symbol"], session)
         if market_cap is None:
             unpriced.append(a["symbol"])
-        else:
-            priced.append({**a, "market_cap": market_cap, "market_cap_as_of": session})
-    return priced, unpriced
+            continue
+        fields = get_sector(a["symbol"])
+        if fields is None:
+            unclassified.append(a["symbol"])
+            continue
+        ready.append({**a, "market_cap": market_cap, "market_cap_as_of": session,
+                      "sector": fields["sector"], "industry": fields["industry"],
+                      "status": fields["status"], "sector_v2": fields["sector_v2"]})
+    return ready, unpriced, unclassified
 
 
 def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, today=None,
-        price_new=None, get_session=None):
+        price_new=None, get_session=None, get_sector=lookup_sector):
     today = today or date.today().isoformat()
     nse_rows = fetch_nse()
     if nse_rows is None or len(nse_rows) < MIN_NSE_ROWS:
@@ -211,13 +221,17 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
               f"({limit:.0f}). Nothing changed; check the list above.")
         return 1
 
-    adds, unpriced = price_adds(candidates, price_new or price_new_company, get_session or price_session)
+    adds, unpriced, unclassified = price_adds(
+        candidates, price_new or price_new_company, get_session or price_session, get_sector)
     for a in adds:
-        print(f"  + {a['symbol']}  {a['name']}  (market cap {a['market_cap']:.4g}, {a['market_cap_as_of']})")
+        print(f"  + {a['symbol']}  {a['name']}  (market cap {a['market_cap']:.4g}, {a['market_cap_as_of']}; "
+              f"{a['sector_v2']} / {a['industry']})")
     for s in unpriced:
         print(f"  . {s}  no Yahoo market cap; not added, retried next run")
+    for s in unclassified:
+        print(f"  . {s}  no Yahoo sector that maps to a site sector; not added, retried next run")
     print(f"Add: {len(adds)} (max {MAX_ADDS_PER_RUN} per run) | no Yahoo price: {len(unpriced)} | "
-          f"waiting for later runs: {len(candidates) - len(adds)}")
+          f"no sector: {len(unclassified)} | waiting for later runs: {len(candidates) - len(adds)}")
 
     if dry_run:
         print("Dry run: nothing written.")
@@ -229,7 +243,8 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
         (gone if r[col["symbol"]] in removing else kept).append(r)
     for a in adds:
         new_row = [""] * len(header)
-        for field in ("symbol", "name", "isin", "market_cap", "market_cap_as_of"):
+        for field in ("symbol", "name", "isin", "market_cap", "market_cap_as_of",
+                      "sector", "industry", "status"):
             if field in col:
                 new_row[col[field]] = str(a[field])
         kept.append(new_row)
