@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-14",
-  "universe_size": 2261,
+  "universe_size": 2332,
   "winsorize_percentiles": [
     1,
     99
@@ -9,402 +9,402 @@
   "sectors": {
     "__all__": {
       "roce": {
-        "p25": 5.8,
-        "p50": 12.0,
-        "p75": 18.8,
-        "sample_size": 2143
+        "p25": 5.6,
+        "p50": 11.8,
+        "p75": 18.7,
+        "sample_size": 2210
       },
       "roe": {
-        "p25": 4.6,
-        "p50": 10.9,
-        "p75": 17.0,
-        "sample_size": 2158
+        "p25": 4.5,
+        "p50": 10.8,
+        "p75": 16.8,
+        "sample_size": 2227
       },
       "ebitdaMargin": {
         "p25": 6.3,
         "p50": 11.7,
-        "p75": 18.9,
-        "sample_size": 2068
+        "p75": 19.0,
+        "sample_size": 2132
       },
       "revenueGrowth": {
-        "p25": 6.5,
+        "p25": 6.1,
         "p50": 19.4,
         "p75": 36.5,
-        "sample_size": 2247
+        "sample_size": 2318
       },
       "totalDebt": {
         "p25": 39,
-        "p50": 203,
-        "p75": 964,
-        "sample_size": 2257
+        "p50": 189,
+        "p75": 928,
+        "sample_size": 2328
       },
       "peRatio": {
-        "p25": 12.9,
-        "p50": 23.0,
-        "p75": 41.7,
-        "sample_size": 1947
+        "p25": 12.7,
+        "p50": 22.9,
+        "p75": 41.3,
+        "sample_size": 2011
       },
       "revenue": {
-        "p25": 358,
-        "p50": 1162,
-        "p75": 3980,
-        "sample_size": 2253
+        "p25": 333,
+        "p50": 1109,
+        "p75": 3835,
+        "sample_size": 2324
       },
       "marketCap": {
-        "p25": 410,
-        "p50": 2047,
-        "p75": 9817,
-        "sample_size": 2261
+        "p25": 386,
+        "p50": 1883,
+        "p75": 9151,
+        "sample_size": 2332
       }
     },
     "Automotive & Mobility": {
       "roce": {
-        "p25": 10.4,
+        "p25": 10.0,
         "p50": 16.5,
-        "p75": 22.5,
-        "sample_size": 112
+        "p75": 22.4,
+        "sample_size": 114
       },
       "roe": {
-        "p25": 9.8,
+        "p25": 9.7,
         "p50": 14.2,
         "p75": 22.7,
-        "sample_size": 110
+        "sample_size": 112
       },
       "ebitdaMargin": {
         "p25": 8.2,
-        "p50": 10.6,
-        "p75": 14.8,
-        "sample_size": 112
+        "p50": 10.8,
+        "p75": 15.1,
+        "sample_size": 114
       },
       "revenueGrowth": {
-        "p25": 18.8,
-        "p50": 30.0,
-        "p75": 39.2,
-        "sample_size": 112
+        "p25": 18.7,
+        "p50": 28.7,
+        "p75": 39.0,
+        "sample_size": 114
       },
       "totalDebt": {
-        "p25": 62,
+        "p25": 60,
         "p50": 324,
-        "p75": 1205,
-        "sample_size": 112
+        "p75": 1194,
+        "sample_size": 114
       },
       "peRatio": {
         "p25": 19.6,
-        "p50": 27.0,
-        "p75": 39.4,
-        "sample_size": 103
+        "p50": 26.9,
+        "p75": 39.0,
+        "sample_size": 105
       },
       "revenue": {
-        "p25": 902,
-        "p50": 3256,
-        "p75": 8050,
-        "sample_size": 112
+        "p25": 899,
+        "p50": 3099,
+        "p75": 7460,
+        "sample_size": 114
       },
       "marketCap": {
-        "p25": 1074,
+        "p25": 1064,
         "p50": 4900,
-        "p75": 23845,
-        "sample_size": 112
+        "p75": 23319,
+        "sample_size": 114
       }
     },
     "Chemicals": {
       "roce": {
-        "p25": 7.2,
-        "p50": 12.2,
-        "p75": 18.9,
-        "sample_size": 205
+        "p25": 7.1,
+        "p50": 12.1,
+        "p75": 18.7,
+        "sample_size": 209
       },
       "roe": {
-        "p25": 5.9,
-        "p50": 11.2,
+        "p25": 5.6,
+        "p50": 11.1,
         "p75": 17.0,
-        "sample_size": 200
+        "sample_size": 204
       },
       "ebitdaMargin": {
-        "p25": 8.3,
-        "p50": 12.3,
+        "p25": 8.2,
+        "p50": 12.2,
         "p75": 16.2,
-        "sample_size": 202
+        "sample_size": 206
       },
       "revenueGrowth": {
         "p25": 10.1,
         "p50": 22.4,
-        "p75": 43.6,
-        "sample_size": 204
+        "p75": 42.9,
+        "sample_size": 208
       },
       "totalDebt": {
-        "p25": 26,
-        "p50": 132,
-        "p75": 548,
-        "sample_size": 204
+        "p25": 25,
+        "p50": 120,
+        "p75": 490,
+        "sample_size": 208
       },
       "peRatio": {
-        "p25": 12.5,
-        "p50": 20.6,
+        "p25": 12.6,
+        "p50": 20.5,
         "p75": 34.4,
-        "sample_size": 187
+        "sample_size": 190
       },
       "revenue": {
-        "p25": 536,
-        "p50": 1171,
-        "p75": 2788,
-        "sample_size": 204
+        "p25": 487,
+        "p50": 1145,
+        "p75": 2761,
+        "sample_size": 208
       },
       "marketCap": {
-        "p25": 570,
-        "p50": 1560,
-        "p75": 5515,
-        "sample_size": 205
+        "p25": 557,
+        "p50": 1544,
+        "p75": 5482,
+        "sample_size": 209
       }
     },
     "Consumer Discretionary & Retail": {
       "roce": {
         "p25": 4.4,
-        "p50": 9.9,
-        "p75": 16.5,
-        "sample_size": 337
+        "p50": 9.8,
+        "p75": 16.3,
+        "sample_size": 348
       },
       "roe": {
-        "p25": 1.8,
-        "p50": 7.8,
-        "p75": 15.9,
-        "sample_size": 328
+        "p25": 2.0,
+        "p50": 7.5,
+        "p75": 15.2,
+        "sample_size": 340
       },
       "ebitdaMargin": {
         "p25": 5.6,
         "p50": 9.8,
-        "p75": 16.1,
-        "sample_size": 337
+        "p75": 15.8,
+        "sample_size": 349
       },
       "revenueGrowth": {
-        "p25": 2.2,
-        "p50": 15.4,
-        "p75": 30.1,
-        "sample_size": 341
+        "p25": 1.9,
+        "p50": 15.3,
+        "p75": 29.6,
+        "sample_size": 353
       },
       "totalDebt": {
-        "p25": 39,
-        "p50": 186,
-        "p75": 671,
-        "sample_size": 341
+        "p25": 37,
+        "p50": 181,
+        "p75": 661,
+        "sample_size": 353
       },
       "peRatio": {
-        "p25": 12.5,
-        "p50": 22.8,
-        "p75": 39.7,
-        "sample_size": 272
+        "p25": 12.3,
+        "p50": 22.3,
+        "p75": 39.4,
+        "sample_size": 283
       },
       "revenue": {
-        "p25": 256,
-        "p50": 812,
-        "p75": 2767,
-        "sample_size": 341
+        "p25": 243,
+        "p50": 761,
+        "p75": 2752,
+        "sample_size": 353
       },
       "marketCap": {
-        "p25": 168,
-        "p50": 893,
-        "p75": 4139,
-        "sample_size": 341
+        "p25": 165,
+        "p50": 854,
+        "p75": 3952,
+        "sample_size": 353
       }
     },
     "Consumer Staples & Agri": {
       "roce": {
-        "p25": 7.8,
-        "p50": 14.4,
-        "p75": 20.5,
-        "sample_size": 138
+        "p25": 7.3,
+        "p50": 14.3,
+        "p75": 20.4,
+        "sample_size": 143
       },
       "roe": {
-        "p25": 5.4,
+        "p25": 4.9,
         "p50": 11.4,
-        "p75": 17.2,
-        "sample_size": 134
+        "p75": 17.1,
+        "sample_size": 138
       },
       "ebitdaMargin": {
         "p25": 4.9,
-        "p50": 9.9,
-        "p75": 15.9,
-        "sample_size": 140
+        "p50": 9.8,
+        "p75": 15.2,
+        "sample_size": 145
       },
       "revenueGrowth": {
-        "p25": 3.1,
-        "p50": 15.4,
-        "p75": 24.9,
-        "sample_size": 142
+        "p25": 3.3,
+        "p50": 15.6,
+        "p75": 26.6,
+        "sample_size": 147
       },
       "totalDebt": {
         "p25": 50,
-        "p50": 219,
-        "p75": 558,
-        "sample_size": 142
+        "p50": 195,
+        "p75": 537,
+        "sample_size": 147
       },
       "peRatio": {
-        "p25": 12.8,
-        "p50": 22.0,
-        "p75": 37.9,
-        "sample_size": 121
+        "p25": 12.6,
+        "p50": 22.6,
+        "p75": 38.1,
+        "sample_size": 126
       },
       "revenue": {
-        "p25": 550,
-        "p50": 1540,
-        "p75": 4349,
-        "sample_size": 142
+        "p25": 538,
+        "p50": 1534,
+        "p75": 4313,
+        "sample_size": 147
       },
       "marketCap": {
-        "p25": 307,
-        "p50": 1300,
-        "p75": 8666,
-        "sample_size": 142
+        "p25": 288,
+        "p50": 1143,
+        "p75": 7429,
+        "sample_size": 147
       }
     },
     "Energy & Utilities": {
       "roce": {
-        "p25": 7.3,
-        "p50": 10.8,
-        "p75": 18.6,
-        "sample_size": 94
+        "p25": 7.2,
+        "p50": 10.6,
+        "p75": 18.5,
+        "sample_size": 95
       },
       "roe": {
-        "p25": 6.6,
-        "p50": 12.1,
-        "p75": 18.1,
-        "sample_size": 92
+        "p25": 6.7,
+        "p50": 12.0,
+        "p75": 17.3,
+        "sample_size": 93
       },
       "ebitdaMargin": {
-        "p25": 10.4,
+        "p25": 10.5,
         "p50": 18.3,
-        "p75": 34.1,
-        "sample_size": 94
+        "p75": 34.4,
+        "sample_size": 95
       },
       "revenueGrowth": {
         "p25": 6.5,
-        "p50": 29.0,
-        "p75": 62.7,
-        "sample_size": 94
+        "p50": 28.7,
+        "p75": 61.2,
+        "sample_size": 95
       },
       "totalDebt": {
-        "p25": 130,
-        "p50": 1026,
-        "p75": 15201,
-        "sample_size": 94
+        "p25": 110,
+        "p50": 943,
+        "p75": 14735,
+        "sample_size": 95
       },
       "peRatio": {
-        "p25": 9.2,
-        "p50": 17.6,
+        "p25": 9.3,
+        "p50": 17.8,
         "p75": 30.5,
-        "sample_size": 88
+        "sample_size": 89
       },
       "revenue": {
-        "p25": 753,
-        "p50": 3407,
-        "p75": 18020,
-        "sample_size": 94
+        "p25": 654,
+        "p50": 3203,
+        "p75": 17992,
+        "sample_size": 95
       },
       "marketCap": {
-        "p25": 1559,
-        "p50": 5633,
-        "p75": 48019,
-        "sample_size": 94
+        "p25": 1590,
+        "p50": 5500,
+        "p75": 44287,
+        "sample_size": 95
       }
     },
     "Financial Services": {
       "roce": {
         "p25": 2.1,
         "p50": 6.2,
-        "p75": 14.4,
-        "sample_size": 161
+        "p75": 14.2,
+        "sample_size": 173
       },
       "roe": {
-        "p25": 5.1,
-        "p50": 11.8,
-        "p75": 15.4,
-        "sample_size": 231
+        "p25": 4.9,
+        "p50": 11.4,
+        "p75": 15.1,
+        "sample_size": 245
       },
       "ebitdaMargin": {
-        "p25": 5.3,
-        "p50": 38.2,
-        "p75": 79.5,
-        "sample_size": 75
+        "p25": 3.7,
+        "p50": 41.0,
+        "p75": 80.3,
+        "sample_size": 83
       },
       "revenueGrowth": {
-        "p25": 8.9,
-        "p50": 19.9,
-        "p75": 37.0,
-        "sample_size": 231
+        "p25": 7.8,
+        "p50": 19.4,
+        "p75": 36.8,
+        "sample_size": 244
       },
       "totalDebt": {
-        "p25": 26,
-        "p50": 985,
-        "p75": 14174,
-        "sample_size": 239
+        "p25": 25,
+        "p50": 868,
+        "p75": 12815,
+        "sample_size": 253
       },
       "peRatio": {
-        "p25": 8.7,
-        "p50": 15.4,
-        "p75": 30.5,
-        "sample_size": 210
+        "p25": 8.3,
+        "p50": 14.2,
+        "p75": 29.3,
+        "sample_size": 223
       },
       "revenue": {
-        "p25": 169,
-        "p50": 1231,
-        "p75": 6665,
-        "sample_size": 235
+        "p25": 129,
+        "p50": 1128,
+        "p75": 5856,
+        "sample_size": 249
       },
       "marketCap": {
-        "p25": 676,
-        "p50": 4526,
-        "p75": 34323,
-        "sample_size": 239
+        "p25": 641,
+        "p50": 3205,
+        "p75": 31769,
+        "sample_size": 253
       }
     },
     "Healthcare & Lifesciences": {
       "roce": {
-        "p25": 7.7,
+        "p25": 8.0,
         "p50": 13.7,
-        "p75": 19.0,
-        "sample_size": 165
+        "p75": 19.1,
+        "sample_size": 168
       },
       "roe": {
-        "p25": 7.1,
+        "p25": 7.3,
         "p50": 13.0,
         "p75": 18.8,
-        "sample_size": 162
+        "sample_size": 165
       },
       "ebitdaMargin": {
         "p25": 11.1,
         "p50": 18.4,
-        "p75": 25.9,
-        "sample_size": 162
+        "p75": 26.1,
+        "sample_size": 165
       },
       "revenueGrowth": {
-        "p25": 13.4,
-        "p50": 21.9,
-        "p75": 34.1,
-        "sample_size": 164
+        "p25": 13.3,
+        "p50": 22.2,
+        "p75": 34.9,
+        "sample_size": 167
       },
       "totalDebt": {
         "p25": 38,
-        "p50": 189,
-        "p75": 699,
-        "sample_size": 165
+        "p50": 177,
+        "p75": 676,
+        "sample_size": 168
       },
       "peRatio": {
-        "p25": 25.3,
-        "p50": 39.1,
-        "p75": 62.3,
-        "sample_size": 149
+        "p25": 25.0,
+        "p50": 38.5,
+        "p75": 60.7,
+        "sample_size": 152
       },
       "revenue": {
         "p25": 378,
-        "p50": 1317,
-        "p75": 3392,
-        "sample_size": 165
+        "p50": 1187,
+        "p75": 3332,
+        "sample_size": 168
       },
       "marketCap": {
-        "p25": 1169,
-        "p50": 5449,
-        "p75": 17633,
-        "sample_size": 165
+        "p25": 1165,
+        "p50": 5267,
+        "p75": 17550,
+        "sample_size": 168
       }
     },
     "Industrials & Capital Goods": {
@@ -412,356 +412,356 @@
         "p25": 7.7,
         "p50": 13.8,
         "p75": 19.7,
-        "sample_size": 345
+        "sample_size": 358
       },
       "roe": {
-        "p25": 5.6,
+        "p25": 5.5,
         "p50": 11.2,
-        "p75": 18.3,
-        "sample_size": 338
+        "p75": 18.4,
+        "sample_size": 352
       },
       "ebitdaMargin": {
         "p25": 6.0,
-        "p50": 11.3,
-        "p75": 17.0,
-        "sample_size": 347
+        "p50": 11.4,
+        "p75": 17.2,
+        "sample_size": 361
       },
       "revenueGrowth": {
-        "p25": 9.2,
-        "p50": 22.6,
-        "p75": 40.8,
-        "sample_size": 350
+        "p25": 9.1,
+        "p50": 21.9,
+        "p75": 40.4,
+        "sample_size": 364
       },
       "totalDebt": {
-        "p25": 39,
-        "p50": 150,
-        "p75": 495,
-        "sample_size": 349
+        "p25": 38,
+        "p50": 145,
+        "p75": 490,
+        "sample_size": 363
       },
       "peRatio": {
-        "p25": 17.1,
-        "p50": 30.8,
-        "p75": 60.6,
-        "sample_size": 312
+        "p25": 17.2,
+        "p50": 30.5,
+        "p75": 58.1,
+        "sample_size": 324
       },
       "revenue": {
-        "p25": 441,
-        "p50": 1140,
-        "p75": 3381,
-        "sample_size": 350
+        "p25": 411,
+        "p50": 1113,
+        "p75": 3269,
+        "sample_size": 364
       },
       "marketCap": {
-        "p25": 507,
-        "p50": 2314,
-        "p75": 9700,
-        "sample_size": 350
+        "p25": 514,
+        "p50": 2188,
+        "p75": 8704,
+        "sample_size": 364
       }
     },
     "Infrastructure & Construction": {
       "roce": {
-        "p25": 7.0,
+        "p25": 7.5,
         "p50": 13.3,
-        "p75": 19.8,
-        "sample_size": 112
+        "p75": 19.9,
+        "sample_size": 114
       },
       "roe": {
-        "p25": 4.6,
+        "p25": 5.2,
         "p50": 9.6,
-        "p75": 16.6,
-        "sample_size": 103
+        "p75": 16.9,
+        "sample_size": 105
       },
       "ebitdaMargin": {
-        "p25": 7.2,
+        "p25": 7.3,
         "p50": 11.6,
-        "p75": 18.0,
-        "sample_size": 112
+        "p75": 18.1,
+        "sample_size": 114
       },
       "revenueGrowth": {
-        "p25": -0.2,
-        "p50": 15.2,
-        "p75": 37.0,
-        "sample_size": 114
+        "p25": -0.1,
+        "p50": 16.1,
+        "p75": 37.9,
+        "sample_size": 116
       },
       "totalDebt": {
-        "p25": 74,
-        "p50": 276,
-        "p75": 1295,
-        "sample_size": 114
+        "p25": 73,
+        "p50": 266,
+        "p75": 1249,
+        "sample_size": 116
       },
       "peRatio": {
-        "p25": 9.9,
+        "p25": 10.0,
         "p50": 16.2,
         "p75": 25.1,
-        "sample_size": 99
+        "sample_size": 101
       },
       "revenue": {
-        "p25": 318,
-        "p50": 1080,
-        "p75": 3805,
-        "sample_size": 114
+        "p25": 308,
+        "p50": 1040,
+        "p75": 3798,
+        "sample_size": 116
       },
       "marketCap": {
-        "p25": 278,
+        "p25": 266,
         "p50": 1343,
-        "p75": 5283,
-        "sample_size": 114
+        "p75": 4816,
+        "sample_size": 116
       }
     },
     "Metals, Mining & Materials": {
       "roce": {
         "p25": 5.1,
-        "p50": 10.6,
-        "p75": 17.2,
-        "sample_size": 164
+        "p50": 10.5,
+        "p75": 17.0,
+        "sample_size": 172
       },
       "roe": {
-        "p25": 4.4,
+        "p25": 4.3,
         "p50": 10.0,
-        "p75": 13.7,
-        "sample_size": 160
+        "p75": 13.5,
+        "sample_size": 168
       },
       "ebitdaMargin": {
         "p25": 4.8,
-        "p50": 10.3,
+        "p50": 10.1,
         "p75": 15.1,
-        "sample_size": 169
+        "sample_size": 177
       },
       "revenueGrowth": {
-        "p25": 4.3,
-        "p50": 17.2,
+        "p25": 4.1,
+        "p50": 17.4,
         "p75": 38.8,
-        "sample_size": 173
+        "sample_size": 181
       },
       "totalDebt": {
-        "p25": 77,
-        "p50": 307,
-        "p75": 1105,
-        "sample_size": 173
+        "p25": 72,
+        "p50": 287,
+        "p75": 1051,
+        "sample_size": 181
       },
       "peRatio": {
-        "p25": 11.8,
-        "p50": 20.3,
-        "p75": 31.9,
-        "sample_size": 153
+        "p25": 11.5,
+        "p50": 20.2,
+        "p75": 32.7,
+        "sample_size": 161
       },
       "revenue": {
-        "p25": 573,
-        "p50": 1501,
-        "p75": 5278,
-        "sample_size": 173
+        "p25": 572,
+        "p50": 1399,
+        "p75": 4731,
+        "sample_size": 181
       },
       "marketCap": {
-        "p25": 301,
-        "p50": 1804,
-        "p75": 8789,
-        "sample_size": 173
+        "p25": 283,
+        "p50": 1461,
+        "p75": 7323,
+        "sample_size": 181
       }
     },
     "Real Estate": {
       "roce": {
-        "p25": 3.4,
-        "p50": 9.6,
-        "p75": 16.0,
-        "sample_size": 81
+        "p25": 2.5,
+        "p50": 8.4,
+        "p75": 15.3,
+        "sample_size": 87
       },
       "roe": {
-        "p25": 0.7,
-        "p50": 7.2,
-        "p75": 13.9,
-        "sample_size": 76
+        "p25": 0.8,
+        "p50": 7.0,
+        "p75": 13.4,
+        "sample_size": 82
       },
       "ebitdaMargin": {
         "p25": 1.8,
-        "p50": 20.1,
-        "p75": 35.5,
-        "sample_size": 80
+        "p50": 20.7,
+        "p75": 35.7,
+        "sample_size": 86
       },
       "revenueGrowth": {
-        "p25": -17.5,
-        "p50": 8.2,
-        "p75": 52.3,
-        "sample_size": 82
+        "p25": -18.2,
+        "p50": 8.1,
+        "p75": 56.9,
+        "sample_size": 89
       },
       "totalDebt": {
-        "p25": 71,
-        "p50": 339,
-        "p75": 1563,
-        "sample_size": 84
+        "p25": 52,
+        "p50": 302,
+        "p75": 1336,
+        "sample_size": 91
       },
       "peRatio": {
-        "p25": 10.6,
-        "p50": 20.7,
-        "p75": 41.7,
-        "sample_size": 64
+        "p25": 10.7,
+        "p50": 21.3,
+        "p75": 39.5,
+        "sample_size": 70
       },
       "revenue": {
-        "p25": 76,
-        "p50": 475,
-        "p75": 1277,
-        "sample_size": 84
+        "p25": 67,
+        "p50": 349,
+        "p75": 1212,
+        "sample_size": 91
       },
       "marketCap": {
-        "p25": 276,
-        "p50": 1587,
-        "p75": 4903,
-        "sample_size": 84
+        "p25": 236,
+        "p50": 964,
+        "p75": 4765,
+        "sample_size": 91
       }
     },
     "Technology & IT Services": {
       "roce": {
-        "p25": 6.9,
-        "p50": 13.0,
+        "p25": 6.8,
+        "p50": 12.8,
         "p75": 21.7,
-        "sample_size": 157
+        "sample_size": 161
       },
       "roe": {
-        "p25": 5.2,
-        "p50": 12.8,
-        "p75": 20.0,
-        "sample_size": 155
+        "p25": 5.1,
+        "p50": 12.5,
+        "p75": 19.8,
+        "sample_size": 159
       },
       "ebitdaMargin": {
-        "p25": 6.6,
+        "p25": 6.5,
         "p50": 12.7,
-        "p75": 18.5,
-        "sample_size": 158
+        "p75": 18.4,
+        "sample_size": 161
       },
       "revenueGrowth": {
-        "p25": 5.8,
+        "p25": 6.3,
         "p50": 17.6,
         "p75": 34.0,
-        "sample_size": 159
+        "sample_size": 163
       },
       "totalDebt": {
         "p25": 18,
-        "p50": 84,
-        "p75": 377,
-        "sample_size": 157
+        "p50": 81,
+        "p75": 369,
+        "sample_size": 161
       },
       "peRatio": {
         "p25": 15.1,
-        "p50": 24.4,
+        "p50": 25.2,
         "p75": 52.8,
-        "sample_size": 133
+        "sample_size": 137
       },
       "revenue": {
-        "p25": 230,
-        "p50": 815,
-        "p75": 2883,
-        "sample_size": 157
+        "p25": 221,
+        "p50": 797,
+        "p75": 2786,
+        "sample_size": 161
       },
       "marketCap": {
-        "p25": 399,
-        "p50": 1907,
-        "p75": 9543,
-        "sample_size": 159
+        "p25": 377,
+        "p50": 1791,
+        "p75": 8991,
+        "sample_size": 163
       }
     },
     "Telecom, Media & Entertainment": {
       "roce": {
         "p25": 1.8,
-        "p50": 9.8,
+        "p50": 9.7,
         "p75": 15.3,
-        "sample_size": 65
+        "sample_size": 67
       },
       "roe": {
         "p25": -0.4,
         "p50": 6.9,
         "p75": 13.3,
-        "sample_size": 61
+        "sample_size": 63
       },
       "ebitdaMargin": {
-        "p25": 3.2,
+        "p25": 2.8,
         "p50": 12.1,
-        "p75": 23.9,
-        "sample_size": 74
+        "p75": 24.2,
+        "sample_size": 76
       },
       "revenueGrowth": {
-        "p25": 0.3,
-        "p50": 9.8,
-        "p75": 21.0,
-        "sample_size": 74
+        "p25": 0.4,
+        "p50": 10.7,
+        "p75": 23.2,
+        "sample_size": 76
       },
       "totalDebt": {
         "p25": 18,
-        "p50": 92,
-        "p75": 353,
-        "sample_size": 75
+        "p50": 94,
+        "p75": 343,
+        "sample_size": 77
       },
       "peRatio": {
-        "p25": 8.5,
-        "p50": 18.2,
-        "p75": 36.7,
-        "sample_size": 49
+        "p25": 9.0,
+        "p50": 17.7,
+        "p75": 36.6,
+        "sample_size": 50
       },
       "revenue": {
-        "p25": 174,
-        "p50": 780,
-        "p75": 2012,
-        "sample_size": 74
+        "p25": 169,
+        "p50": 679,
+        "p75": 1965,
+        "sample_size": 76
       },
       "marketCap": {
-        "p25": 112,
-        "p50": 595,
-        "p75": 3585,
-        "sample_size": 75
+        "p25": 114,
+        "p50": 591,
+        "p75": 3520,
+        "sample_size": 77
       }
     },
     "Unclassified": {
       "roce": {
-        "p25": 5.8,
-        "p50": 12.0,
-        "p75": 18.8,
-        "sample_size": 7,
+        "p25": 5.6,
+        "p50": 11.8,
+        "p75": 18.7,
+        "sample_size": 1,
         "fallback": true
       },
       "roe": {
-        "p25": 4.6,
-        "p50": 10.9,
-        "p75": 17.0,
-        "sample_size": 8,
+        "p25": 4.5,
+        "p50": 10.8,
+        "p75": 16.8,
+        "sample_size": 1,
         "fallback": true
       },
       "ebitdaMargin": {
         "p25": 6.3,
         "p50": 11.7,
-        "p75": 18.9,
-        "sample_size": 6,
+        "p75": 19.0,
+        "sample_size": 0,
         "fallback": true
       },
       "revenueGrowth": {
-        "p25": 6.5,
+        "p25": 6.1,
         "p50": 19.4,
         "p75": 36.5,
-        "sample_size": 7,
+        "sample_size": 1,
         "fallback": true
       },
       "totalDebt": {
         "p25": 39,
-        "p50": 203,
-        "p75": 964,
-        "sample_size": 8,
+        "p50": 189,
+        "p75": 928,
+        "sample_size": 1,
         "fallback": true
       },
       "peRatio": {
-        "p25": 12.9,
-        "p50": 23.0,
-        "p75": 41.7,
-        "sample_size": 7,
+        "p25": 12.7,
+        "p50": 22.9,
+        "p75": 41.3,
+        "sample_size": 0,
         "fallback": true
       },
       "revenue": {
-        "p25": 358,
-        "p50": 1162,
-        "p75": 3980,
-        "sample_size": 8,
+        "p25": 333,
+        "p50": 1109,
+        "p75": 3835,
+        "sample_size": 1,
         "fallback": true
       },
       "marketCap": {
-        "p25": 410,
-        "p50": 2047,
-        "p75": 9817,
-        "sample_size": 8,
+        "p25": 386,
+        "p50": 1883,
+        "p75": 9151,
+        "sample_size": 1,
         "fallback": true
       }
     }

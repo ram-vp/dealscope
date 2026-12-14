@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-14",
-  "universe_size": 2261,
+  "universe_size": 2332,
   "winsorize_percentiles": [
     1,
     99
@@ -15,10 +15,10 @@
         "large",
         "mega"
       ],
-      "p25": 410,
-      "p50": 2047,
-      "p75": 9817,
-      "sample_size": 2261
+      "p25": 386,
+      "p50": 1883,
+      "p75": 9151,
+      "sample_size": 2332
     },
     "trailing_pe": {
       "frontend_key": "peRatio",
@@ -29,10 +29,10 @@
         "growth",
         "premium"
       ],
-      "p25": 12.9,
-      "p50": 23.0,
-      "p75": 41.7,
-      "sample_size": 1947
+      "p25": 12.7,
+      "p50": 22.9,
+      "p75": 41.3,
+      "sample_size": 2011
     },
     "revenue_growth_pct": {
       "frontend_key": "revenueGrowth",
@@ -43,10 +43,10 @@
         "growing",
         "highGrowth"
       ],
-      "p25": 6.5,
+      "p25": 6.1,
       "p50": 19.4,
       "p75": 36.5,
-      "sample_size": 2247
+      "sample_size": 2318
     },
     "ebitda_margin_pct": {
       "frontend_key": "ebitdaMargin",
@@ -59,8 +59,8 @@
       ],
       "p25": 6.3,
       "p50": 11.7,
-      "p75": 18.9,
-      "sample_size": 2068
+      "p75": 19.0,
+      "sample_size": 2132
     },
     "return_on_capital_employed_pct": {
       "frontend_key": "roce",
@@ -71,10 +71,10 @@
         "strong",
         "excellent"
       ],
-      "p25": 5.8,
-      "p50": 12.0,
-      "p75": 18.8,
-      "sample_size": 2143
+      "p25": 5.6,
+      "p50": 11.8,
+      "p75": 18.7,
+      "sample_size": 2210
     },
     "return_on_equity_pct": {
       "frontend_key": "roe",
@@ -85,10 +85,10 @@
         "strong",
         "excellent"
       ],
-      "p25": 4.6,
-      "p50": 10.9,
-      "p75": 17.0,
-      "sample_size": 2158
+      "p25": 4.5,
+      "p50": 10.8,
+      "p75": 16.8,
+      "sample_size": 2227
     },
     "total_debt": {
       "frontend_key": "debtLevel",
@@ -100,9 +100,9 @@
         "high"
       ],
       "p25": 39,
-      "p50": 203,
-      "p75": 964,
-      "sample_size": 2257
+      "p50": 189,
+      "p75": 928,
+      "sample_size": 2328
     },
     "promoter_pledge_pct": {
       "frontend_key": "promoterPledge",
@@ -115,7 +115,7 @@
       "p25": 0.0,
       "p50": 0.0,
       "p75": 0.0,
-      "sample_size": 2211,
+      "sample_size": 2215,
       "note": "Current UI is 3-tier categorical (none=0%, low=0-10%, elevated>10%), not a 4-tier percentile split; distribution is zero-heavy. p25/p50/p75 computed for completeness -- see module docstring before wiring into the UI."
     }
   }
