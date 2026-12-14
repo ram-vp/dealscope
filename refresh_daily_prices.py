@@ -319,7 +319,7 @@ def find_stale(df, session_iso):
     """Rows whose last good market cap is more than STALE_AFTER_DAYS before
     this session (or was never dated), with a plain reason for each."""
     session = pd.Timestamp(session_iso)
-    last_good = pd.to_datetime(df["market_cap_as_of"], errors="coerce")
+    last_good = pd.to_datetime(df["market_cap_as_of"].astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
     stale = df[last_good.isna() | ((session - last_good).dt.days > STALE_AFTER_DAYS)]
     reasons = [
         f"no fresh price for over {STALE_AFTER_DAYS} days (last price "

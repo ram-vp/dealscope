@@ -1,8 +1,9 @@
 """Keep the company list in step with NSE's own list (runs before the quarterly pull).
 
-  1. Download NSE's EQUITY_L.csv. If NSE is unreachable or the file is short
-     (< 1500 rows), change nothing and exit 0: NSE being down must never fail
-     the quarterly run.
+  1. Download NSE's EQUITY_L.csv. If NSE is unreachable, or the file has
+     fewer than 1500 EQ rows with a SYMBOL (short, HTML, renamed columns),
+     change nothing, print a ::warning:: and exit 0: NSE being down must never
+     fail the quarterly run. A live CSV under 1500 rows exits 1 unchanged.
   2. Add: an EQ-series symbol on NSE that is neither in the live companies CSV
      nor in data/removed_companies.csv is a candidate. Candidates are taken in
      symbol order and priced the same way as the daily refresh; only a
@@ -130,12 +131,13 @@ def plan_changes(live_symbols, removed_symbols, nse_rows, missing, has_price, to
     # Live symbols that NSE now lists under a new name (and Yahoo already follows).
     renamed_to = {YAHOO_SYMBOL_ALIASES[s] for s in live if s in YAHOO_SYMBOL_ALIASES}
 
-    adds = []
+    adds, seen = [], set()
     for row in nse_rows:
         symbol = row.get("SYMBOL", "")
-        if (row.get("SERIES") == "EQ" and symbol and symbol not in live
+        if (row.get("SERIES") == "EQ" and symbol and symbol not in live and symbol not in seen
                 and symbol not in removed_symbols and symbol not in renamed_to
                 and not is_rights_entitlement(symbol)):
+            seen.add(symbol)  # NSE can list a symbol twice; add it once
             adds.append({"symbol": symbol, "name": row.get("NAME OF COMPANY", ""),
                          "isin": row.get("ISIN NUMBER", "")})
     adds.sort(key=lambda a: a["symbol"])
@@ -190,13 +192,20 @@ def run(*, live_csv, removed_csv, state_json, fetch_nse, has_price, dry_run, tod
         price_new=None, get_session=None, get_sector=lookup_sector, added_file=None):
     today = today or date.today().isoformat()
     nse_rows = fetch_nse()
-    if nse_rows is None or len(nse_rows) < MIN_NSE_ROWS:
-        count = "no" if nse_rows is None else len(nse_rows)
-        print(f"NSE list unavailable ({count} rows, need {MIN_NSE_ROWS}). "
+    # A renamed SYMBOL/SERIES column or an HTML page counts as unavailable too:
+    # otherwise every live company would be recorded as missing.
+    eq_rows = 0 if nse_rows is None else sum(r.get("SERIES") == "EQ" and bool(r.get("SYMBOL")) for r in nse_rows)
+    if eq_rows < MIN_NSE_ROWS:
+        count = "no" if nse_rows is None else f"{len(nse_rows)} rows, {eq_rows}"
+        print(f"::warning::NSE list unavailable ({count} EQ rows with a SYMBOL, need {MIN_NSE_ROWS}). "
               "Universe unchanged; the quarterly run continues.")
         return 0
 
     header, rows = read_csv(live_csv)
+    if len(rows) < MIN_NSE_ROWS:
+        print(f"::error::Live companies CSV has only {len(rows)} rows (need {MIN_NSE_ROWS}); "
+              "refusing to treat it as the universe. Nothing changed.")
+        return 1
     removed_header, removed_rows = read_csv(removed_csv)
     missing = json.loads(Path(state_json).read_text()) if Path(state_json).exists() else {}
 

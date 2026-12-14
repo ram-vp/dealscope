@@ -9,6 +9,7 @@ See docs/RESILIENCE.md for the full failure-mode table.
 Run: python3 tests/test_resilience_universe.py
 """
 
+import contextlib
 import io
 import json
 import sys
@@ -88,8 +89,12 @@ for label, rows in [("unreachable (None)", None), ("empty file (0 rows)", []),
                     ("1499 rows (< 1500)", nse(BASE[:1499]))]:
     paths = setup(BASE)
     before = files(paths)
-    rc = go(paths, rows)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = go(paths, rows)
     check(f"{label}: exit 0, nothing written", rc == 0 and files(paths) == before)
+    check(f"{label}: emits a ::warning:: annotation (Gap 4, fixed)", "::warning::" in out.getvalue(),
+          out.getvalue().strip()[:80])
 
 
 class FakeResponse(io.BytesIO):
@@ -125,29 +130,38 @@ paths = setup(BASE)
 before = files(paths)
 check("unchanged NSE list: exit 0, nothing written", go(paths, rows) == 0 and files(paths) == before)
 
-# Renamed column: >= 1500 rows but no SYMBOL key. Nothing is removed on the
-# first run (only recorded), and nothing is added. The run stays green and
-# every company is marked missing -- see docs/RESILIENCE.md, Gaps.
+# Renamed column: >= 1500 rows but no SYMBOL key. Treated as "NSE list
+# unavailable" (Gap 3, fixed): nothing recorded, added or removed, and a warning.
 renamed = [{"TICKER": r["SYMBOL"], **{k: v for k, v in r.items() if k != "SYMBOL"}} for r in nse(BASE)]
 paths = setup(BASE)
-rc = go(paths, renamed)
-missing = json.loads(paths[2].read_text())
-check("renamed SYMBOL column: live list unchanged", live_symbols(paths[0]) == BASE)
-check("renamed SYMBOL column: removed list unchanged", files(paths)[1].count("\n") == 1)
-check("renamed SYMBOL column, run 2, Yahoo still prices them: nothing removed",
-      go(paths, renamed) == 0 and live_symbols(paths[0]) == BASE)
-check("renamed SYMBOL column, run 2, Yahoo also down: >5% removals -> exit 1, nothing removed",
-      go(paths, renamed, priced=lambda s: False) == 1 and live_symbols(paths[0]) == BASE)
-check("renamed column today: every company is recorded as missing (silent)", len(missing) == len(BASE) and rc == 0)
+before = files(paths)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    rc = go(paths, renamed)
+check("renamed SYMBOL column: treated as unavailable, exit 0, nothing written (nobody marked missing)",
+      rc == 0 and files(paths) == before)
+check("renamed SYMBOL column: says so with ::warning::", "::warning::" in out.getvalue(), out.getvalue()[:80])
+check("renamed SYMBOL column, Yahoo also down: still nothing removed",
+      go(paths, renamed, priced=lambda s: False) == 0 and files(paths) == before)
 
 no_series = [{k: v for k, v in r.items() if k != "SERIES"} for r in nse(BASE + ["NEWCO"])]
 paths = setup(BASE)
-check("missing SERIES column: no adds, no removals", go(paths, no_series) == 0 and live_symbols(paths[0]) == BASE)
+before = files(paths)
+check("missing SERIES column: treated as unavailable, nothing written",
+      go(paths, no_series) == 0 and files(paths) == before)
+paths = setup(BASE)
+before = files(paths)
+check("1500+ rows but under 1500 EQ: treated as unavailable, nothing written",
+      go(paths, nse(BASE[:1499]) + nse(BASE[1499:] + ["X1", "X2"], series="BE")) == 0 and files(paths) == before)
 
 print("\n=== Duplicate symbols ===")
 paths = setup(BASE)
 rc = go(paths, nse(BASE + ["CO0001", "CO0002"]))
 check("duplicate existing symbols on NSE: nothing added or removed", rc == 0 and live_symbols(paths[0]) == BASE)
+paths = setup(BASE)
+rc = go(paths, nse(BASE + ["NEWCO", "NEWCO"]))
+check("duplicate NEW symbol on NSE: added once (Gap 2, fixed)",
+      rc == 0 and live_symbols(paths[0]).count("NEWCO") == 1, str(live_symbols(paths[0]).count("NEWCO")))
 
 LIVE = pd.read_csv(companies_csv_path())
 dup = pd.concat([LIVE, LIVE.iloc[[0]]], ignore_index=True)
@@ -189,18 +203,17 @@ check("demerger: parent kept, demerged entity added once",
       live_symbols(paths[0]).count("DEMERGED") == 1 and "PARENT" in live_symbols(paths[0]))
 
 print("\n=== Updater 5% removal guard at 4.9 / 5.0 / 5.1% ===")
-UNIVERSE = [f"U{i:04d}" for i in range(1000)]
-FILLER = [f"BE{i:04d}" for i in range(1500)]  # keeps NSE >= 1500 rows, never added (series BE)
-for gone, expect_rc in [(49, 0), (50, 0), (51, 1)]:
+UNIVERSE = [f"U{i:04d}" for i in range(2000)]  # live and NSE both stay >= 1500 rows
+for gone, expect_rc in [(98, 0), (100, 0), (102, 1)]:
     away = UNIVERSE[:gone]
     paths = setup(UNIVERSE, state={s: "2026-09-01" for s in away})
     before = files(paths)
-    rc = go(paths, nse(UNIVERSE[gone:]) + nse(FILLER, series="BE"), priced=lambda s: False)
+    rc = go(paths, nse(UNIVERSE[gone:]), priced=lambda s: False)
     if expect_rc == 0:
-        check(f"{gone / 10:.1f}% delisted -> removed, exit 0",
-              rc == 0 and len(live_symbols(paths[0])) == 1000 - gone, f"rc={rc}")
+        check(f"{gone / 20:.1f}% delisted -> removed, exit 0",
+              rc == 0 and len(live_symbols(paths[0])) == 2000 - gone, f"rc={rc}")
     else:
-        check(f"{gone / 10:.1f}% delisted -> exit 1, nothing written", rc == 1 and files(paths) == before, f"rc={rc}")
+        check(f"{gone / 20:.1f}% delisted -> exit 1, nothing written", rc == 1 and files(paths) == before, f"rc={rc}")
 
 print("\n=== Removed companies never come back ===")
 paths = setup(BASE, removed=["GONECO"])
@@ -250,14 +263,14 @@ except StopIteration:
     crashed = True
 check("zero-byte live CSV: updater crashes (red), writes nothing", crashed and files(paths) == before)
 
-# Header-only live CSV: the updater treats it as a valid (empty) universe and
-# adds up to 60 new companies (docs/RESILIENCE.md, Gaps). The release guard
-# is the backstop that stops it reaching the site.
-paths = setup([])
-rc = go(paths, nse(BASE))
-check("header-only live CSV: updater adds at most MAX_ADDS_PER_RUN",
-      rc == 0 and len(live_symbols(paths[0])) == uu.MAX_ADDS_PER_RUN, str(len(live_symbols(paths[0]))))
-check("...and the release guard blocks publishing 2,000 -> 60 companies",
+# Header-only or short live CSV: refused, exit 1, nothing written (Gap 5, fixed).
+# The release guard stays as a second backstop.
+for label, live_rows in [("header-only", []), ("1499 rows", BASE[:1499])]:
+    paths = setup(live_rows)
+    before = files(paths)
+    rc = go(paths, nse(BASE))
+    check(f"{label} live CSV: exit 1, nothing added or written", rc == 1 and files(paths) == before, f"rc={rc}")
+check("release guard also blocks publishing 2,000 -> 60 companies",
       any("universe_shrink" in p for p in check_release(
           {"universe_size": 60, "prices_as_of": "2026-12-15", "fundamentals_as_of": "2026-12-15"},
           {"universe_size": 2000, "prices_as_of": "2026-12-12", "fundamentals_as_of": "2026-10-01"})))
