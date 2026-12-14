@@ -40,6 +40,10 @@ def _bad_number(value, low, high):
     return (low is not None and value < low) or (high is not None and value > high)
 
 
+def _bad_field(key, value, low, high):
+    return _bad_number(value, low, high) or (key == "market_cap" and value == 0)
+
+
 def company_problems(rows, today):
     problems = []
     for ticker, n in Counter(r.get("ticker") for r in rows).items():
@@ -53,7 +57,7 @@ def company_problems(rows, today):
             problems.append(f"{t}: blank name")
         for key, (low, high) in RANGES.items():
             value = r.get(key)
-            if value is not None and _bad_number(value, low, high):
+            if value is not None and _bad_field(key, value, low, high):
                 problems.append(f"{t}: {key}={value!r} is impossible")
         if r.get("ebitda_margin_pct") == 0 and r.get("ebitda") is None:
             problems.append(f"{t}: 0% margin with no EBITDA is a feed placeholder")

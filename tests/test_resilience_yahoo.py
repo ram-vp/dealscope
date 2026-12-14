@@ -30,6 +30,7 @@ os.environ["DEALSCOPE_INPUT_FILE"] = str(_QTMP / "live.csv")
 import refresh_daily_prices as rdp  # noqa: E402
 import refresh_quarterly_fundamentals as rqf  # noqa: E402
 from promote_snapshot import prepare_candidate  # noqa: E402
+from src.data.export_checks import company_problems  # noqa: E402
 from src.data.paths import companies_csv_path  # noqa: E402
 from src.data.sanitize import sanitize  # noqa: E402
 
@@ -323,8 +324,14 @@ check(f"negative revenue on {n_bad} rows (>5%) -> gate BLOCKED", not gate.passed
 
 # A zero/garbage cap cannot reach a snapshot: the quarterly pull never fetches
 # market_cap, and promotion takes the live (daily-classified) cap whenever it is
-# dated on or after the snapshot's. (sanitize/gate/export still accept 0 itself:
-# docs/RESILIENCE.md, Gaps.)
+# dated on or after the snapshot's. sanitize and the export also refuse 0 (Gap 7, fixed).
+zero = LIVE.head(3).copy()
+zero["market_cap"] = 0.0
+_, repairs = sanitize(zero)
+check("sanitize treats market_cap == 0 as impossible", "market_cap" in set(repairs["field"]), repairs.to_string())
+check("export refuses market_cap == 0", company_problems(
+    [{"ticker": "A", "name": "A", "as_of_date": "2026-12-01", "market_cap": 0.0}],
+    pd.Timestamp("2026-12-14").date()) != [])
 check("quarterly pull never writes market_cap", "market_cap" not in rqf.INFO_CORE)
 zeroed = LIVE.copy()
 zeroed["market_cap"] = 0.0

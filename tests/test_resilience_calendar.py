@@ -122,6 +122,11 @@ stale, reasons = rdp.find_stale(frame, "2027-01-02")
 check("days-stale across the new year: 2 / 30 days kept, 31 days and never-dated stale",
       stale["symbol"].tolist() == ["C", "D"], str(stale["symbol"].tolist()))
 check("the reason names the last price date", "2026-12-02" in reasons[0] and "never" in reasons[1], str(reasons))
+frame = pd.DataFrame({"symbol": ["A", "B"], "name": ["a", "b"],
+                      "market_cap_as_of": ["2026-12-31", "2026-12-31 00:00:00"]})
+stale, _ = rdp.find_stale(frame, "2027-01-02")
+check("a date-time in market_cap_as_of is read as its date, not 'never priced' (Gap 6, fixed)",
+      stale.empty, str(stale["symbol"].tolist()))
 
 snap = pd.DataFrame({"symbol": ["A"], "market_cap": [1.0], "market_cap_as_of": ["2026-12-31"]})
 live = pd.DataFrame({"symbol": ["A"], "market_cap": [2.0], "market_cap_as_of": ["2027-01-02"]})

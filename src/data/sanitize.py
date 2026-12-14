@@ -28,7 +28,9 @@ from src.data.quality_checks import (
 
 REPAIR_COLUMNS = ["symbol", "field", "before", "after", "reason", "source"]
 
-# field -> (low, high); None means unbounded on that side. Inclusive.
+# field -> (low, high); None means unbounded on that side. Inclusive, except
+# that market_cap must be above 0 (EXCLUSIVE_LOW).
+EXCLUSIVE_LOW = {"market_cap"}
 RANGE_RULES = {
     "insider_holding_pct": (0.0, 100.0),
     "promoter_pledge_pct": (0.0, 100.0),
@@ -61,7 +63,7 @@ def _to_number(value):
 
 def _in_range(field, number):
     low, high = RANGE_RULES[field]
-    if low is not None and number < low:
+    if low is not None and (number < low or (number == low and field in EXCLUSIVE_LOW)):
         return False
     if high is not None and number > high:
         return False
@@ -90,7 +92,8 @@ def _reason(field, value):
     if np.isnan(number):
         return f"{field} is not a number"
     low, high = RANGE_RULES[field]
-    bound = f"{low:g}..{high:g}" if low is not None and high is not None else f">= {low:g}"
+    op = "> " if field in EXCLUSIVE_LOW else ">= "
+    bound = f"{low:g}..{high:g}" if low is not None and high is not None else f"{op}{low:g}"
     return f"{field}={number:g} outside {bound}"
 
 
