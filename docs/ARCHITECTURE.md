@@ -4,8 +4,8 @@ Two repos, one data clock.
 
 | Repo | Role |
 |---|---|
-| `RAM-cybe/dealscope` | Dataset, scoring, refresh jobs |
-| `RAM-cybe/dealscope-frontend` | The public site |
+| `ram-vp/dealscope` | Dataset, scoring, refresh jobs |
+| `ram-vp/dealscope-frontend` | The public site |
 
 The backend never serves HTTP. The frontend never pulls yfinance. JSON
 copied by the data bot is the only join.
@@ -37,5 +37,5 @@ The site loads `companies.json` for search and ranking. Tear-sheet copy and
 
 - Put a token in a git clone URL
 - Force-push `main`
-- Auto-merge a fundamentals promotion
+- Publish a fundamentals snapshot the publish gate blocked
 - Serve screening from a database or a live API

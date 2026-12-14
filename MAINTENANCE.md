@@ -40,3 +40,12 @@ No Dependabot version-update PRs arrive in between (they are off on purpose). De
 ## 4. If Yahoo Finance changes
 
 Prices and fundamentals come from Yahoo through `yfinance`. If many companies start failing at once (the circuit breaker trips, or a run's log shows hundreds of failures), Yahoo has usually changed something: bump `yfinance` in `requirements-pipeline.in`, regenerate as in step 2, and merge when the tests pass.
+
+## Yearly checklist (every December)
+
+- [ ] Renew the cron-job.org GitHub token before 12 Dec 2027 (step 1).
+- [ ] Bump Python, Node and the pinned packages once a year, all in one PR (step 2).
+- [ ] Check yfinance still works: the last daily run refreshed almost every company (step 4).
+- [ ] Check Vercel usage (bandwidth, builds) is well inside the free plan.
+- [ ] Review `data/removed_companies.csv`: every reason still true; bring back any company whose data is fixed.
+- [ ] Check the GitHub App (DealScope merge bot) and both Healthchecks checks still work (step 3).

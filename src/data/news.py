@@ -70,8 +70,7 @@ def fetch_company_news(company_name, max_items=8, timeout=REQUEST_TIMEOUT):
     """Convenience wrapper: query Google News for a company, appending
     "India" to reduce false matches against similarly-named non-Indian
     companies (a real, disclosed limitation -- literal name search, not
-    entity-resolved, same design tradeoff already made for the app's
-    ticker/company search, see app.py's search implementation)."""
+    entity-resolved)."""
     return fetch_google_news(f'"{company_name}" India', max_items=max_items, timeout=timeout)
 
 

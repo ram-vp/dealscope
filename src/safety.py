@@ -1,22 +1,17 @@
-"""Trust boundaries: feed text, model output, URL parameters, spreadsheet cells.
+"""Trust boundaries: model output and user-supplied numbers.
 
-Everything here treats Yahoo / NSE / BSE / Google News text, model output and
-query parameters as attacker-controlled.
+Everything here treats model output and scoring weights as attacker-controlled.
 """
 
 from __future__ import annotations
 
 import math
 import re
-import threading
-import time
-from urllib.parse import urlsplit
 
-MAX_PROMPT_FIELD = 120
 MAX_AI_TEXT = 2000
 
-# A summary of what a company does never needs any of these. Screened on the
-# way out of the model, and again when exported.
+# A summary of what a company does never needs any of these. Screened when
+# export_for_frontend.py publishes the cached model text.
 _UNSAFE_AI_TEXT = re.compile(
     "|".join([
         r"https?://",
@@ -34,24 +29,6 @@ _UNSAFE_AI_TEXT = re.compile(
     ]),
     re.IGNORECASE,
 )
-_FORMULA_START = re.compile(r"^[=+\-@\t\r]")
-
-
-def safe_link(value):
-    """An http(s) URL, or None."""
-    text = str(value or "").strip()
-    try:
-        parts = urlsplit(text)
-    except ValueError:
-        return None
-    return text if parts.scheme in ("http", "https") and parts.netloc else None
-
-
-def prompt_field(value):
-    """A feed value as one short line that can't open or close prompt structure."""
-    text = re.sub(r"[<>`{}]", "", str(value if value is not None else ""))
-    text = "".join(ch if ch.isprintable() else " " for ch in text)
-    return re.sub(r"\s+", " ", text).strip()[:MAX_PROMPT_FIELD]
 
 
 def safe_ai_text(value):
@@ -72,33 +49,3 @@ def bounded_number(raw, default, low, high):
         return default
     return min(high, max(low, number))
 
-
-def csv_safe_frame(frame):
-    """Text cells that a spreadsheet would run as a formula get a leading quote."""
-    def neutralise(value):
-        return f"'{value}" if isinstance(value, str) and _FORMULA_START.match(value) else value
-
-    out = frame.copy()
-    for column in out.columns:
-        if out[column].dtype == object:
-            out[column] = out[column].map(neutralise)
-    return out
-
-
-class CallBudget:
-    """At most `limit` calls per `seconds`, process-wide. Streamlit has no
-    per-visitor identity, and the thing to protect is the shared API quota."""
-
-    def __init__(self, limit, seconds, clock=time.monotonic):
-        self._limit, self._seconds, self._clock = limit, seconds, clock
-        self._calls = []
-        self._lock = threading.Lock()
-
-    def take(self):
-        with self._lock:
-            now = self._clock()
-            self._calls = [t for t in self._calls if now - t < self._seconds]
-            if len(self._calls) >= self._limit:
-                return False
-            self._calls.append(now)
-            return True

@@ -2,7 +2,7 @@ name: Daily price refresh
 
 # Market cap is the only figure that genuinely moves day to day. Fundamentals
 # (revenue, EBITDA, margins, ROCE, debt) only change when a company reports —
-# that is quarterly_refresh.yml, which never auto-publishes.
+# that is quarterly_refresh.yml, which publishes only through the publish gate.
 #
 # Circuit breaker: if too many previously-capped tickers fail — including
 # zero/negative caps and >20x one-day moves — the Python job exits without
