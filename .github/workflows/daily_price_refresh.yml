@@ -177,15 +177,16 @@ jobs:
       # head (old-owner:branch) and fails with Validation Failed / head invalid.
       - name: Point origin at current repository
         if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # No token in the URL: checkout's credentials and create-pull-request's
+        # own header authenticate. A token here as well once sent a second
+        # Authorization header (tests/test_workflow_git_auth.py).
         run: |
-          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
 
       - name: Open pull request with updated market caps
         if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
         id: cpr
-        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6.1.0
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           commit-message: "Daily price refresh (${{ github.run_id }})"
           title: "Daily price refresh (${{ github.run_id }})"
