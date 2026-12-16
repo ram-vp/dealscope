@@ -191,6 +191,19 @@ jobs:
         run: |
           git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
 
+      # The PR branch is pushed on top of this checkout. If main gained a
+      # workflow change since checkout, GitHub reads the new branch as undoing
+      # it and refuses the push without `workflows` permission (run
+      # 49723232105). Fast-forward first; data never overlaps code. If it
+      # can't fast-forward, carry on exactly as before.
+      - name: Catch up with main before opening the PR
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
+        run: |
+          git fetch --quiet origin main
+          if ! git merge --ff-only --quiet origin/main; then
+            echo "::warning::Could not fast-forward to origin/main; opening the PR from the checkout as before."
+          fi
+
       - name: Open pull request with updated market caps
         if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.skip != 'true' }}
         id: cpr
