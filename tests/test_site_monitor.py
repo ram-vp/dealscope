@@ -105,6 +105,8 @@ check("no concurrency group (it cancels queued runs)", "\nconcurrency:" not in w
 check("can only write issues", "issues: write" in wf and "contents: read" in wf and "actions: write" not in wf)
 src = (REPO_ROOT / ".github/scripts/site_monitor.py").read_text()
 check("script never exits non-zero on errors", "sys.exit(0)" in src)
+check("no assignee (a second email per alert)", "--assignee" not in src)
+check("recovery is one email: no closing comment", '"close", str(number), "--repo", REPO)' in src and "--comment" not in src)
 
 print(f"\n{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
