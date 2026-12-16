@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-16",
-  "universe_size": 2363,
+  "universe_size": 2423,
   "winsorize_percentiles": [
     1,
     99
@@ -15,10 +15,10 @@
         "large",
         "mega"
       ],
-      "p25": 389,
-      "p50": 1866,
-      "p75": 9055,
-      "sample_size": 2363
+      "p25": 373,
+      "p50": 1783,
+      "p75": 8730,
+      "sample_size": 2423
     },
     "trailing_pe": {
       "frontend_key": "peRatio",
@@ -31,8 +31,8 @@
       ],
       "p25": 12.4,
       "p50": 22.8,
-      "p75": 42.1,
-      "sample_size": 2038
+      "p75": 41.6,
+      "sample_size": 2086
     },
     "revenue_growth_pct": {
       "frontend_key": "revenueGrowth",
@@ -46,7 +46,7 @@
       "p25": 6.3,
       "p50": 19.6,
       "p75": 37.8,
-      "sample_size": 2346
+      "sample_size": 2398
     },
     "ebitda_margin_pct": {
       "frontend_key": "ebitdaMargin",
@@ -59,8 +59,8 @@
       ],
       "p25": 6.3,
       "p50": 11.7,
-      "p75": 18.9,
-      "sample_size": 2161
+      "p75": 19.0,
+      "sample_size": 2216
     },
     "return_on_capital_employed_pct": {
       "frontend_key": "roce",
@@ -71,10 +71,10 @@
         "strong",
         "excellent"
       ],
-      "p25": 5.7,
-      "p50": 11.9,
-      "p75": 18.8,
-      "sample_size": 2241
+      "p25": 5.6,
+      "p50": 12.0,
+      "p75": 18.9,
+      "sample_size": 2299
     },
     "return_on_equity_pct": {
       "frontend_key": "roe",
@@ -85,10 +85,10 @@
         "strong",
         "excellent"
       ],
-      "p25": 4.4,
-      "p50": 10.8,
+      "p25": 4.3,
+      "p50": 10.7,
       "p75": 16.9,
-      "sample_size": 2255
+      "sample_size": 2296
     },
     "total_debt": {
       "frontend_key": "debtLevel",
@@ -100,9 +100,9 @@
         "high"
       ],
       "p25": 39,
-      "p50": 188,
-      "p75": 920,
-      "sample_size": 2359
+      "p50": 183,
+      "p75": 893,
+      "sample_size": 2418
     },
     "promoter_pledge_pct": {
       "frontend_key": "promoterPledge",
