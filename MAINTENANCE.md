@@ -34,7 +34,7 @@ No Dependabot version-update PRs arrive in between (they are off on purpose). De
 ## 3. Check monitoring still works
 
 - healthchecks.io → the **daily** check (schedule `37 11 * * 1-5`, UTC, grace 3 h) and the **quarterly** check (schedule `23 3 16 * *`, UTC, grace 2 days) both show recent green pings.
-- Send a test notification from healthchecks.io to confirm the email still arrives.
+- Website alert email: Actions → Website monitor → Run workflow → mode `test-alert` sends one test `[SITE ALERT]` email (Healthchecks emails are off by design).
 - `ram-vp/dealscope` → Issues: no open `[DealScope] …` issue. One open means something needs a person; its body says what.
 
 ## 4. If Yahoo Finance changes
