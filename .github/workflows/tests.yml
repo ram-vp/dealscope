@@ -9,6 +9,8 @@ on:
   # quarterly: also snapshots, quality reports and the live pointer). Their
   # data is checked by the sanitizer, publish gate and the frontend's
   # validator and canary, so a full test run on them was only email noise.
+  # Every bot add-path must be listed (tests/test_workflow_triggers.py): PR
+  # #166 changed removed_companies.csv and left a red zero-job run (14 Dec).
   pull_request:
     paths-ignore:
       - 'data/frontend/**'
@@ -16,6 +18,8 @@ on:
       - 'data/snapshots/**'
       - 'data/quality_reports/**'
       - 'data/live.json'
+      - 'data/removed_companies.csv'
+      - 'data/universe_missing.json'
   push:
     branches: [main, restore-ui]
   workflow_dispatch:
