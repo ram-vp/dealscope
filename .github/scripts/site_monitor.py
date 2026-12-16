@@ -8,10 +8,10 @@ Ram's rule (16 Dec 2026). Alert when EITHER
 One email when it breaks, one "recovered" email when it is fixed. Nothing else.
 
 How the email gets to Ram: on a confirmed failure this opens ONE issue titled
-"[SITE ALERT] ..." assigned to and @mentioning him (GitHub emails assignees).
+"[SITE ALERT] ..." that @mentions him (GitHub emails him; tested 16 Dec).
 While that issue is open, later checks stay silent (no comments, no edits that
-notify). The first healthy check closes it with a "Recovered" comment, which is
-the one recovery email. A failed job run of this monitor never alerts: the
+notify). The first healthy check retitles it "RECOVERED" (silent) and closes
+it, which is the one recovery email. A failed job run of this monitor never alerts: the
 script always exits 0, so a GitHub hiccup cannot email anyone.
 
 The monitor's own outages are silent by design (a missed check only delays an
@@ -204,13 +204,20 @@ def open_issue(problem):
     body = (f"@{ALERT_USER} {SITE_URL} is failing: {problem['text']}.\n\n"
             f"Confirmed by two checks {CONFIRM_DELAY_S // 60} minutes apart ({run_url()}).\n\n"
             "You get one more email when it recovers; this issue then closes itself.")
-    gh("issue", "create", "--repo", REPO, "--title", title, "--body", body, "--assignee", ALERT_USER)
+    # @mention only, no assignee: assigning sends a second, separate email.
+    gh("issue", "create", "--repo", REPO, "--title", title, "--body", body)
 
 
 def close_issue(number, info):
+    """One recovery email: retitle and note it silently (edits send no
+    email), then close (one "Closed" email under the RECOVERED subject). A
+    comment plus close would be two emails."""
     note = f" Prices as of {info['prices_as_of']}." if info.get("prices_as_of") else ""
-    gh("issue", "close", str(number), "--repo", REPO, "--comment",
-       f"Recovered: {SITE_URL} is up and fresh again.{note} ({run_url()})")
+    title = json.loads(gh("issue", "view", str(number), "--repo", REPO, "--json", "title,body"))
+    new_title = title["title"].replace(TITLE_PREFIX, f"{TITLE_PREFIX} RECOVERED:", 1)
+    body = (title.get("body") or "") + (f"\n\n**Recovered:** {SITE_URL} is up and fresh again.{note} ({run_url()})")
+    gh("issue", "edit", str(number), "--repo", REPO, "--title", new_title, "--body", body)
+    gh("issue", "close", str(number), "--repo", REPO)
 
 
 def summary(lines):
@@ -234,7 +241,7 @@ def main():
     now = datetime.now(timezone.utc)
 
     if mode == "test-alert":
-        out = gh("issue", "create", "--repo", REPO, "--assignee", ALERT_USER,
+        out = gh("issue", "create", "--repo", REPO,
                  "--title", f"{TITLE_PREFIX} TEST of the website alert email (not a real failure)",
                  "--body", f"@{ALERT_USER} One-off test that the DealScope website alert reaches "
                            f"your inbox. The site is fine. ({run_url()})")
