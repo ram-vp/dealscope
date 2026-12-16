@@ -1,0 +1,53 @@
+name: Website monitor
+
+# Emails Ram ONLY when the live site really fails: down (not 200, or no
+# "Prices as of" text; confirmed by a second check 10 min later) or its prices
+# are more than 2 NSE trading days old. The email is a "[SITE ALERT]" issue
+# assigned to him; the first healthy check closes it ("Recovered"). Rules and
+# modes: .github/scripts/site_monitor.py. The script always exits 0, so this
+# workflow never produces a failed-run email of its own.
+#
+# Clock: cron-job.org dispatches this every hour (the reliable trigger). The
+# schedule below is only a backup: GitHub fires these repos' schedules hours
+# late or not at all (Dec 2026), which delays an alert but can't fake one.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check (normal) | simulate-down | simulate-stale | simulate-ok (dry runs, no email) | test-alert (sends one test email)'
+        required: false
+        default: check
+        type: choice
+        options: [check, simulate-down, simulate-stale, simulate-ok, test-alert]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Check the live site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MONITOR_MODE: ${{ inputs.mode || 'check' }}
+        run: python .github/scripts/site_monitor.py
