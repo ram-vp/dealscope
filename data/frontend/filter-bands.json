@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-15",
-  "universe_size": 2332,
+  "generated_at": "2026-12-16",
+  "universe_size": 2363,
   "winsorize_percentiles": [
     1,
     99
@@ -15,10 +15,10 @@
         "large",
         "mega"
       ],
-      "p25": 385,
-      "p50": 1846,
-      "p75": 9161,
-      "sample_size": 2332
+      "p25": 391,
+      "p50": 1862,
+      "p75": 9211,
+      "sample_size": 2363
     },
     "trailing_pe": {
       "frontend_key": "peRatio",
@@ -29,10 +29,10 @@
         "growth",
         "premium"
       ],
-      "p25": 12.5,
-      "p50": 22.9,
-      "p75": 41.5,
-      "sample_size": 2011
+      "p25": 12.6,
+      "p50": 23.0,
+      "p75": 41.8,
+      "sample_size": 2038
     },
     "revenue_growth_pct": {
       "frontend_key": "revenueGrowth",
@@ -43,10 +43,10 @@
         "growing",
         "highGrowth"
       ],
-      "p25": 6.1,
-      "p50": 19.4,
-      "p75": 36.5,
-      "sample_size": 2318
+      "p25": 6.3,
+      "p50": 19.6,
+      "p75": 37.8,
+      "sample_size": 2346
     },
     "ebitda_margin_pct": {
       "frontend_key": "ebitdaMargin",
@@ -59,8 +59,8 @@
       ],
       "p25": 6.3,
       "p50": 11.7,
-      "p75": 19.0,
-      "sample_size": 2132
+      "p75": 18.9,
+      "sample_size": 2161
     },
     "return_on_capital_employed_pct": {
       "frontend_key": "roce",
@@ -71,10 +71,10 @@
         "strong",
         "excellent"
       ],
-      "p25": 5.6,
-      "p50": 11.8,
-      "p75": 18.7,
-      "sample_size": 2210
+      "p25": 5.7,
+      "p50": 11.9,
+      "p75": 18.8,
+      "sample_size": 2241
     },
     "return_on_equity_pct": {
       "frontend_key": "roe",
@@ -85,10 +85,10 @@
         "strong",
         "excellent"
       ],
-      "p25": 4.5,
+      "p25": 4.4,
       "p50": 10.8,
-      "p75": 16.8,
-      "sample_size": 2227
+      "p75": 16.9,
+      "sample_size": 2255
     },
     "total_debt": {
       "frontend_key": "debtLevel",
@@ -100,9 +100,9 @@
         "high"
       ],
       "p25": 39,
-      "p50": 189,
-      "p75": 928,
-      "sample_size": 2328
+      "p50": 188,
+      "p75": 920,
+      "sample_size": 2359
     },
     "promoter_pledge_pct": {
       "frontend_key": "promoterPledge",

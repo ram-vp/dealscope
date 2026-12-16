@@ -1,12 +1,11 @@
 {
   "prices_as_of": "2026-12-15",
-  "fundamentals_as_of": "2026-11-22",
-  "fundamentals_as_of_max": "2026-11-22",
+  "fundamentals_as_of": "2026-12-16",
+  "fundamentals_as_of_max": "2026-12-16",
   "fundamentals_as_of_counts": {
-    "2026-11-22": 2330,
-    "2026-07-11": 2
+    "2026-12-16": 2363
   },
-  "universe_size": 2332,
+  "universe_size": 2363,
   "deal_count": 727,
   "taxonomy": "sector_v2",
   "unclassified_count": 1,
