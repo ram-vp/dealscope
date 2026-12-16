@@ -129,3 +129,12 @@ UNIVPHOTO,quick_ratio,258.101,,quick_ratio=258.101 outside 0..100,null
 WELINV,current_ratio,124.468,12.245,current_ratio=124.468 outside 0..100,live
 WELINV,quick_ratio,124.354,11.345,quick_ratio=124.354 outside 0..100,live
 VIRTUALG,ebitda_margin_pct,0.0,,margin ~0 with material ebitda,null
+ADVIKCA,revenue,-41690000.0,,revenue=-4.169e+07 outside >= 0,null
+ADVIKCA,ebitda_margin_pct,0.0,,derived from invalid revenue,null
+ADVIKCA,revenue_growth_pct,-66.0,,derived from invalid revenue,null
+ASSAMENT,insider_holding_pct,100.33,,insider_holding_pct=100.33 outside 0..100,null
+ASSAMENT,current_ratio,9305.273,,current_ratio=9305.27 outside 0..100,null
+ASSAMENT,quick_ratio,187.318,,quick_ratio=187.318 outside 0..100,null
+AZADIND,current_ratio,108.297,,current_ratio=108.297 outside 0..100,null
+BURNPUR,ebitda_margin_pct,0.0,,margin ~0 with material ebitda,null
+DHATRE,ebitda_margin_pct,0.0,,margin ~0 with material ebitda,null
