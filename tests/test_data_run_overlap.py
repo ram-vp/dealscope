@@ -107,6 +107,12 @@ guard_step = next((b for b in dsteps.values() if "daily_freshness_guard.py" in b
 check("guard step has a token for the Actions API", "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in guard_step)
 check("a deferred run sends no success ping (prices were not refreshed)",
       "steps.guard.outputs.deferred != 'true'" in dsteps.get("Healthcheck success", ""))
+check("a deferred run sends no start ping either (start without success = DOWN)",
+      "steps.guard.outputs.deferred != 'true'" in dsteps.get("Healthcheck start", ""))
+dorder = list(dsteps)
+check("start ping comes after the guard, before the refresh",
+      dorder.index("Skip if the live site already has the latest session") < dorder.index("Healthcheck start")
+      < dorder.index("Run daily price refresh"), str(dorder))
 
 print("=== quarterly waits for a running daily before its checkout ===")
 order = list(qsteps)

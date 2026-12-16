@@ -93,15 +93,6 @@ jobs:
           # One exact version for every workflow and the tests: .python-version.
           python-version-file: .python-version
 
-      # Tells healthchecks.io a run has begun, so "late" and "running" differ.
-      # Smoke tests (limit set) never ping: they publish nothing.
-      - name: Healthcheck start
-        if: ${{ github.event.inputs.limit == '' }}
-        env:
-          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
-          HEALTHCHECK_KIND: daily
-        run: python .github/scripts/healthcheck_ping.py start
-
       - name: Install dependencies
         run: pip install -r requirements-pipeline.txt
 
@@ -111,6 +102,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/daily_freshness_guard.py
+
+      # Tells healthchecks.io a run has begun, so "late" and "running" differ.
+      # Smoke tests (limit set) never ping: they publish nothing. Sent after
+      # the guard: a run that steps aside for the quarterly sends no success
+      # ping, and a start with no success would turn the check DOWN.
+      - name: Healthcheck start
+        if: ${{ github.event.inputs.limit == '' && steps.guard.outputs.deferred != 'true' }}
+        env:
+          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
+          HEALTHCHECK_KIND: daily
+        run: python .github/scripts/healthcheck_ping.py start
 
       - name: Run daily price refresh
         if: ${{ steps.guard.outputs.skip != 'true' }}
