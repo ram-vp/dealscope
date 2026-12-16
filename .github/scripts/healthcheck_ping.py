@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -93,12 +94,26 @@ def ping_target(url, action):
     return target
 
 
-def ping_healthchecks(url, action):
+# Waits between ping attempts. One dropped request to healthchecks.io used to
+# turn a run that had already published into a red run (and a re-run).
+PING_RETRY_WAITS = (2, 5)
+
+
+def ping_healthchecks(url, action, retry_waits=None, sleep=time.sleep):
     target = ping_target(url, action)
-    req = urllib.request.Request(target, method="GET")
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        if resp.status >= 400:
-            raise RuntimeError(f"healthchecks ping HTTP {resp.status}")
+    waits = PING_RETRY_WAITS if retry_waits is None else retry_waits
+    for attempt in range(len(waits) + 1):
+        try:
+            req = urllib.request.Request(target, method="GET")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if resp.status >= 400:
+                    raise RuntimeError(f"healthchecks ping HTTP {resp.status}")
+            return
+        except Exception as exc:  # noqa: BLE001 - retried, then re-raised
+            if attempt == len(waits):
+                raise
+            print(f"healthchecks ping attempt {attempt + 1} failed ({exc}); retrying in {waits[attempt]}s")
+            sleep(waits[attempt])
 
 
 def find_open_issue(repo, token, title):
@@ -196,7 +211,7 @@ def main():
             print("monitor start: HEALTHCHECKS_URL not set; nothing to ping")
             return
         try:
-            ping_healthchecks(ping_url, "start")
+            ping_healthchecks(ping_url, "start", retry_waits=())
             print(f"monitor {kind} start: ok")
         except Exception as exc:  # noqa: BLE001 - never block the refresh
             print(f"::warning::healthchecks start ping failed: {exc}")
