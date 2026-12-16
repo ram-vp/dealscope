@@ -27,9 +27,9 @@ permissions:
   contents: read
   issues: write
 
-concurrency:
-  group: site-monitor
-  cancel-in-progress: false
+# No `concurrency` group: GitHub cancels a queued run when a newer one
+# arrives, and a cancelled run is noise. Runs are short and idempotent (an
+# open alert issue makes later runs silent).
 
 jobs:
   monitor:

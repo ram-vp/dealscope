@@ -101,6 +101,7 @@ check("healthy, issue open: close (recovery email)", sm.decide(None, None, 7) ==
 print("workflow")
 wf = (REPO_ROOT / ".github/workflows/site_monitor.yml").read_text()
 check("dispatchable (cron-job.org trigger)", "workflow_dispatch:" in wf)
+check("no concurrency group (it cancels queued runs)", "\nconcurrency:" not in wf)
 check("can only write issues", "issues: write" in wf and "contents: read" in wf and "actions: write" not in wf)
 src = (REPO_ROOT / ".github/scripts/site_monitor.py").read_text()
 check("script never exits non-zero on errors", "sys.exit(0)" in src)
