@@ -1,5 +1,5 @@
 {
   "schema_version": 1,
-  "companies": "data/enriched/dealscope_base_2026-11-22.csv",
+  "companies": "data/enriched/dealscope_base_2026-12-16.csv",
   "deals": "data/deals.csv"
 }
