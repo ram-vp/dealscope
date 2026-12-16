@@ -62,6 +62,8 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  # The freshness guard checks for a running quarterly refresh.
+  actions: read
 
 concurrency:
   group: daily-price-refresh
@@ -80,6 +82,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch's latest commit, not the trigger's: a re-run or a
+          # delayed start must not build on data main has already replaced.
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -218,9 +224,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/healthcheck_ping.py notice
 
-      # A skipped run still reports success: the live data is current.
+      # A skipped run still reports success: the live data is current. A run
+      # that stepped aside for a running quarterly refresh does not: prices
+      # were not refreshed, and the next trigger pings when it does.
       - name: Healthcheck success
-        if: ${{ success() && github.event.inputs.limit == '' }}
+        if: ${{ success() && github.event.inputs.limit == '' && steps.guard.outputs.deferred != 'true' }}
         env:
           HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
           HEALTHCHECK_KIND: daily

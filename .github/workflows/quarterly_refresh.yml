@@ -46,6 +46,8 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  # "Wait for a running daily refresh" lists the daily workflow's runs.
+  actions: read
 
 concurrency:
   group: quarterly-refresh
@@ -59,8 +61,41 @@ jobs:
       LIMIT: ${{ github.event.inputs.limit }}
       GIVEN_SNAPSHOT: ${{ github.event.inputs.snapshot_path }}
     steps:
+      # The daily job writes the same files. If it publishes while this run
+      # pulls, this run's prices end up older than live and the release guard
+      # blocks the whole quarterly publish. So wait for a running daily
+      # BEFORE checkout, and check out the branch's latest commit (not the
+      # trigger's), so a late start or a re-run builds on the newest data.
+      # The daily guard steps aside while this run is in progress.
+      - name: Wait for a running daily refresh to finish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          errors=0
+          for i in $(seq 1 90); do
+            if ! n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow daily_price_refresh.yml --limit 20 \
+                  --json status --jq '[.[] | select(.status == "in_progress" or .status == "queued")] | length'); then
+              errors=$((errors + 1))
+              if [[ "$errors" -ge 3 ]]; then
+                echo "::warning::Could not list daily runs 3 times; continuing without waiting."
+                exit 0
+              fi
+              n="unknown"
+            elif [[ "$n" == "0" ]]; then
+              echo "No daily refresh running."
+              exit 0
+            else
+              errors=0
+            fi
+            echo "Daily refresh running ($n); waiting (check $i/90)"
+            sleep 100
+          done
+          echo "::warning::A daily refresh was still running after 150 min; continuing. The release guard still blocks any regression."
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
