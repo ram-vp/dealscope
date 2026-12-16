@@ -49,7 +49,8 @@ with a reason. Review the list once a year.
 
 ## Monitoring and triggers (no secrets here)
 
-- **Healthchecks.io**: a daily check and a quarterly check, pinged at start, success and failure (repo secrets `HEALTHCHECKS_DAILY_URL`, `HEALTHCHECKS_QUARTERLY_URL`).
+- **Website monitor (the only thing that emails Ram, since 16 Dec 2026)**: `site_monitor.yml`, hourly (cron-job.org dispatch, GitHub schedule as backup). Emails only if the live site is down (non-200 or no "Prices as of", confirmed 10 min later) or prices are more than 2 NSE trading days old: one `[SITE ALERT]` issue that @mentions Ram, closed as `RECOVERED` when healthy. Add each new year's NSE holidays to `NSE_HOLIDAYS` in `.github/scripts/site_monitor.py`.
+- **Healthchecks.io**: a daily check and a quarterly check, pinged at start, success and failure (repo secrets `HEALTHCHECKS_DAILY_URL`, `HEALTHCHECKS_QUARTERLY_URL`). Dashboard only: their email alerts are off; job failures that don't hurt the site are not emails.
 - **cron-job.org**: two weekday jobs call `workflow_dispatch` on the daily refresh, because GitHub's own cron ran up to 17 hours late. Fine-grained token, expires 12 Dec 2027.
 - **GitHub Apps**: the frontend merges data branches with the DealScope merge bot App.
 - **Issues**: a failed run opens a `[DealScope] …` issue; it closes itself when healthy.
@@ -58,7 +59,8 @@ with a reason. Review the list once a year.
 
 | Symptom | First place to look |
 |---|---|
-| Healthchecks email says DOWN | Actions → Daily price refresh: did it start? Was it late? |
+| `[SITE ALERT]` email | The issue says down or stale. Stale: Actions → Daily price refresh. Down: Vercel. |
+| Healthchecks shows DOWN | Actions → Daily price refresh: did it start? Was it late? |
 | Open `[DealScope] …` issue | The issue body says what failed and what the watchdog already tried. |
 | Site shows old "Prices as of" | Frontend repo → Actions → apply-data-bot (validator or canary may have refused it). |
 | Quarterly run failed | `quarterly-reports` artifact and `data/quality_reports/gate_<date>.md`. |
